@@ -10,6 +10,7 @@
         "clickbar/laravel-magellan": "^2.3",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
+        "php-open-source-saver/jwt-auth": "^2.10",
         "predis/predis": "^3.8"
     },
     "require-dev": {
