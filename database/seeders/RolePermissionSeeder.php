@@ -1,0 +1,119 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Permission;
+use App\Models\Role;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+
+class RolePermissionSeeder extends Seeder
+{
+    public function run(): void
+    {
+        DB::transaction(function () {
+        
+        $permissions = [
+            // Users
+            ['name' => 'View Users', 'slug' => 'users.view', 'module' => 'users'],
+            ['name' => 'Create Users', 'slug' => 'users.create', 'module' => 'users'],
+            ['name' => 'Update Users', 'slug' => 'users.update', 'module' => 'users'],
+            ['name' => 'Delete Users', 'slug' => 'users.delete', 'module' => 'users'],
+
+            // Roles
+            ['name' => 'View Roles', 'slug' => 'roles.view', 'module' => 'roles'],
+            ['name' => 'Create Roles', 'slug' => 'roles.create', 'module' => 'roles'],
+            ['name' => 'Update Roles', 'slug' => 'roles.update', 'module' => 'roles'],
+            ['name' => 'Delete Roles', 'slug' => 'roles.delete', 'module' => 'roles'],
+
+            // Regions
+            ['name' => 'View Regions', 'slug' => 'regions.view', 'module' => 'regions'],
+            ['name' => 'Create Regions', 'slug' => 'regions.create', 'module' => 'regions'],
+            ['name' => 'Update Regions', 'slug' => 'regions.update', 'module' => 'regions'],
+            ['name' => 'Delete Regions', 'slug' => 'regions.delete', 'module' => 'regions'],
+
+            // Regional Profiles
+            ['name' => 'View Regional Profiles', 'slug' => 'regional-profiles.view', 'module' => 'regional-profiles'],
+            ['name' => 'Create Regional Profiles', 'slug' => 'regional-profiles.create', 'module' => 'regional-profiles'],
+            ['name' => 'Update Regional Profiles', 'slug' => 'regional-profiles.update', 'module' => 'regional-profiles'],
+            ['name' => 'Delete Regional Profiles', 'slug' => 'regional-profiles.delete', 'module' => 'regional-profiles'],
+        ];
+
+        foreach ($permissions as $permission) {
+            Permission::firstOrCreate(
+                ['slug' => $permission['slug']],
+                [
+                    'name' => $permission['name'],
+                    'module' => $permission['module'],
+                    'description' => $permission['description'] ?? null,
+                ]
+            );
+        }
+            
+        $roles = [
+            [
+                'name' => 'Super Administrator',
+                'slug' => 'super-admin',
+                'description' => 'Memiliki akses penuh terhadap seluruh sistem.',
+            ],
+            [
+                'name' => 'Administrator',
+                'slug' => 'admin',
+                'description' => 'Mengelola konfigurasi dan data sistem.',
+            ],
+            [
+                'name' => 'Operator',
+                'slug' => 'operator',
+                'description' => 'Mengelola data operasional sesuai kewenangan.',
+            ],
+            [
+                'name' => 'Public',
+                'slug' => 'public',
+                'description' => 'Pengguna umum dengan akses terbatas.',
+            ],
+        ];
+
+        foreach ($roles as $role) {
+            Role::firstOrCreate(
+                ['slug' => $role['slug']],
+                [
+                    'name' => $role['name'],
+                    'description' => $role['description'],
+                ]
+            );
+        }
+        $allPermissions = Permission::all();
+
+        $superAdmin = Role::where('slug', 'super-admin')->firstOrFail();
+        $admin = Role::where('slug', 'admin')->firstOrFail();
+        $operator = Role::where('slug', 'operator')->firstOrFail();
+
+        // Super Admin: seluruh permission
+        $superAdmin->permissions()->sync(
+            $allPermissions->modelKeys()
+        );
+
+        // Admin: seluruh permission kecuali pengelolaan role
+        $admin->permissions()->sync(
+            $allPermissions
+                ->reject(fn ($permission) =>
+                    str_starts_with($permission->slug, 'roles.')
+                )
+                ->modelKeys()
+        );
+
+        // Operator: akses operasional
+        $operator->permissions()->sync(
+            Permission::whereIn('slug', [
+                'regions.view',
+                'regions.create',
+                'regions.update',
+                'regional-profiles.view',
+                'regional-profiles.create',
+                'regional-profiles.update',
+            ])->pluck('id')->all()
+        );
+
+        });
+    }
+}

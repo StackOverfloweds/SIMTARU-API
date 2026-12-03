@@ -11,13 +11,13 @@ class Permission extends BaseModel
         'slug',
         'module',
         'description',
-    ];
+    ];  
 
-    public function roles(): BelongsToMany
+    public function roles()
     {
         return $this->belongsToMany(
             Role::class,
             'permission_role'
-        );
+        )->withTimestamps();
     }
 }

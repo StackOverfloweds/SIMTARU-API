@@ -8,10 +8,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Notifications\Notifiable;
+use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
 
-class User extends Authenticatable
+class User extends Authenticatable implements JWTSubject
 {
-    use HasUuids, HasFactory;
+    use HasUuids, HasFactory, Notifiable;
 
     protected $keyType = 'string';
 
@@ -71,12 +73,50 @@ class User extends Authenticatable
             ->exists();
     }
 
-    public function hasPermission(string $slug): bool
+    /**
+     * Check whether the user has a specific permission.
+     */
+    public function hasPermission(string $permissionSlug): bool
     {
+        // Super admin has access to all permissions.
+        if ($this->hasRole('super-admin')) {
+            return true;
+        }
+
         return $this->roles()
-            ->whereHas('permissions', function ($query) use ($slug) {
-                $query->where('slug', $slug);
+            ->whereHas('permissions', function ($query) use ($permissionSlug) {
+                $query->where('slug', $permissionSlug);
             })
             ->exists();
+    }
+    
+    /**
+     * Check whether the user has at least one permission.
+     */
+    public function hasAnyPermission(array $permissionSlugs): bool
+    {
+        foreach ($permissionSlugs as $permissionSlug) {
+            if ($this->hasPermission($permissionSlug)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Get JWT subject identifier.
+     */
+    public function getJWTIdentifier(): mixed
+    {
+        return $this->getKey();
+    }
+
+    /**
+     * Get custom JWT claims.
+     */
+    public function getJWTCustomClaims(): array
+    {
+        return [];
     }
 }
