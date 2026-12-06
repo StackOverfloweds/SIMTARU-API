@@ -2,21 +2,32 @@
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\GIS\SpatialDatasetController;
+use App\Http\Controllers\Api\V1\GIS\SpatialLayerController;
 use Illuminate\Support\Facades\Route;
 
+/*
+|--------------------------------------------------------------------------
+| API V1 Routes
+|--------------------------------------------------------------------------
+*/
+
 Route::prefix('v1')->group(function () {
+
     /*
     |--------------------------------------------------------------------------
-    | Auth Routes
+    | Authentication
     |--------------------------------------------------------------------------
     */
+
     Route::prefix('auth')
         ->name('auth.')
         ->controller(AuthController::class)
         ->group(function () {
+            // Public routes
             Route::post('/register', 'register')->name('register');
             Route::post('/login', 'login')->name('login');
 
+            // Protected routes
             Route::middleware(['auth:api', 'active.session'])->group(function () {
                 Route::post('/logout', 'logout')->name('logout');
                 Route::get('/me', 'me')->name('me');
@@ -28,11 +39,25 @@ Route::prefix('v1')->group(function () {
     | Protected API Routes
     |--------------------------------------------------------------------------
     */
+
     Route::middleware(['auth:api', 'active.session'])->group(function () {
-        // GIS Module
+
+        /*
+        |--------------------------------------------------------------------------
+        | GIS Module
+        |--------------------------------------------------------------------------
+        */
+
         Route::prefix('gis')
             ->name('gis.')
             ->group(function () {
+
+                /*
+                |--------------------------------------------------------------------------
+                | Spatial Datasets
+                |--------------------------------------------------------------------------
+                */
+
                 Route::prefix('datasets')
                     ->name('datasets.')
                     ->controller(SpatialDatasetController::class)
@@ -53,6 +78,42 @@ Route::prefix('v1')->group(function () {
                             ->middleware('permission:gis.datasets.delete')
                             ->name('destroy');
                     });
+
+                /*
+                |--------------------------------------------------------------------------
+                | Spatial Layers
+                |--------------------------------------------------------------------------
+                */
+
+                Route::prefix('layers')
+                    ->name('layers.')
+                    ->controller(SpatialLayerController::class)
+                    ->group(function () {
+                        Route::get('/{layer}/fields', 'fields')
+                            ->middleware('permission:gis.layers.view')
+                            ->name('fields');
+
+                        Route::get('/{layer}/statistics', 'statistics')
+                            ->middleware('permission:gis.layers.view')
+                            ->name('statistics');
+
+                        Route::get('/{layer}', 'show')
+                            ->middleware('permission:gis.layers.view')
+                            ->name('show');
+                    });
+
+                /*
+                |--------------------------------------------------------------------------
+                | Dataset Layers
+                |--------------------------------------------------------------------------
+                */
+
+                Route::get(
+                    '/datasets/{dataset}/layers',
+                    [SpatialLayerController::class, 'index']
+                )
+                    ->middleware('permission:gis.layers.view')
+                    ->name('datasets.layers.index');
             });
     });
 });
