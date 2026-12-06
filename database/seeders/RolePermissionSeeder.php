@@ -6,7 +6,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-
+use App\Models\User;
 class RolePermissionSeeder extends Seeder
 {
     public function run(): void
@@ -37,6 +37,23 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'Create Regional Profiles', 'slug' => 'regional-profiles.create', 'module' => 'regional-profiles'],
             ['name' => 'Update Regional Profiles', 'slug' => 'regional-profiles.update', 'module' => 'regional-profiles'],
             ['name' => 'Delete Regional Profiles', 'slug' => 'regional-profiles.delete', 'module' => 'regional-profiles'],
+
+            // GIS - Spatial Datasets
+            [
+                'name' => 'View GIS Datasets',
+                'slug' => 'gis.datasets.view',
+                'module' => 'gis',
+            ],
+            [
+                'name' => 'Import GIS Datasets',
+                'slug' => 'gis.datasets.import',
+                'module' => 'gis',
+            ],
+            [
+                'name' => 'Delete GIS Datasets',
+                'slug' => 'gis.datasets.delete',
+                'module' => 'gis',
+            ],
         ];
 
         foreach ($permissions as $permission) {
@@ -87,6 +104,29 @@ class RolePermissionSeeder extends Seeder
         $superAdmin = Role::where('slug', 'super-admin')->firstOrFail();
         $admin = Role::where('slug', 'admin')->firstOrFail();
         $operator = Role::where('slug', 'operator')->firstOrFail();
+
+
+        // Public: hanya dapat melihat dataset GIS.
+        $public = Role::where('slug', 'public')->firstOrFail();
+
+        $public->permissions()->sync(
+            Permission::whereIn('slug', [
+                'gis.datasets.view',
+            ])->pluck('id')->all()
+        );
+
+        // Berikan role Public kepada user lama yang belum memiliki role.
+        // User yang sudah memiliki role tidak akan diubah.
+        $usersWithoutRole = User::query()
+            ->whereDoesntHave('roles')
+            ->get();
+
+        foreach ($usersWithoutRole as $user) {
+            $user->roles()->syncWithoutDetaching([
+                $public->id,
+            ]);
+        }
+
 
         // Super Admin: seluruh permission
         $superAdmin->permissions()->sync(

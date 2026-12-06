@@ -8,13 +8,14 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use RuntimeException;
-
+use App\Models\Role;
 class AuthService
 {
     public function __construct(
         protected AuthSessionService $sessionService
     ) {}
 
+    
     /**
      * Register a new user and profile.
      */
@@ -34,11 +35,19 @@ class AuthService
                 'address' => $data['address'] ?? null,
             ]);
 
+            // Semua akun hasil registrasi publik mendapat role Public.
+            $publicRole = Role::query()
+                ->where('slug', 'public')
+                ->firstOrFail();
+
+            $user->roles()->attach($publicRole->id);
+
             return [
-                'user' => $user->load('profile'),
+                'user' => $user->load('profile', 'roles'),
             ];
         });
     }
+
 
     
     /**

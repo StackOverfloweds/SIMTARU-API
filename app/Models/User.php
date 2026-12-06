@@ -48,13 +48,15 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasOne(Profile::class);
     }
 
+    
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(
             Role::class,
             'role_user'
-        );
+        )->withTimestamps();
     }
+
 
     public function sessions(): HasMany
     {
