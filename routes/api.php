@@ -2,6 +2,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\GIS\SpatialDatasetController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -23,6 +24,42 @@ Route::prefix('v1')->group(function () {
             Route::get('/me', [AuthController::class, 'me'])
                 ->name('auth.me');
         });
+    });
+
+    Route::prefix('gis')
+    ->middleware([
+        'auth:api',
+        'active.session',
+    ])
+        ->name('gis.')
+        ->group(function () {
+            Route::get('/datasets', [
+                SpatialDatasetController::class,
+                'index',
+            ])
+                ->middleware('permission:gis.datasets.view')
+                ->name('datasets.index');
+
+            Route::get('/datasets/{dataset}', [
+                SpatialDatasetController::class,
+                'show',
+            ])
+                ->middleware('permission:gis.datasets.view')
+                ->name('datasets.show');
+
+            Route::post('/datasets', [
+                SpatialDatasetController::class,
+                'store',
+            ])
+                ->middleware('permission:gis.datasets.import')
+                ->name('datasets.store');
+
+            Route::delete('/datasets/{dataset}', [
+                SpatialDatasetController::class,
+                'destroy',
+            ])
+                ->middleware('permission:gis.datasets.delete')
+                ->name('datasets.destroy');
     });
 
     // // Region API example

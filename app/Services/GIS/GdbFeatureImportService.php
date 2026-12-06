@@ -13,7 +13,7 @@ use Throwable;
 
 class GdbFeatureImportService
 {
-    private int $batchSize;
+    private int $batchSize = 250;
 
     private string $ogr2ogr;
 
@@ -21,32 +21,37 @@ class GdbFeatureImportService
 
     public function __construct()
     {
-        $this->batchSize = 250;
         $this->ogr2ogr = config('gis.gdal.ogr2ogr', 'ogr2ogr');
         $this->timeout = (int) config('gis.scan.timeout', 300);
     }
 
     /**
-     * Import seluruh fitur dari setiap layer dalam dataset.
+     * Import seluruh layer pada dataset.
+     *
+     * $layerType:
+     * - null      = semua layer
+     * - thematic  = thematic saja
+     * - topology  = topology saja
      */
-    public function importDataset(SpatialDataset $dataset): array
-    {
-        $gdbPath = $dataset->file_path;
-
-        if (! $gdbPath || ! is_dir($gdbPath)) {
-            throw new RuntimeException(
-                'FileGDB tidak ditemukan: '.($gdbPath ?? 'path kosong')
-            );
+    public function importDataset(
+        SpatialDataset $dataset,
+        ?string $layerType = null
+    ): array {
+        if (! $dataset->file_path || ! is_dir($dataset->file_path)) {
+            throw new RuntimeException('FileGDB tidak ditemukan.');
         }
 
-        $layers = $dataset->layers()
-            ->orderBy('sort_order')
-            ->get();
+        $query = $dataset->layers()
+            ->orderBy('sort_order');
+
+        if ($layerType !== null) {
+            $query->where('layer_type', $layerType);
+        }
+
+        $layers = $query->get();
 
         if ($layers->isEmpty()) {
-            throw new RuntimeException(
-                'Dataset belum memiliki metadata layer.'
-            );
+            throw new RuntimeException('Tidak ada layer yang ditemukan.');
         }
 
         $summary = [
@@ -61,10 +66,14 @@ class GdbFeatureImportService
 
         foreach ($layers as $layer) {
             try {
-                $result = $this->importLayer($gdbPath, $layer);
+                $result = $this->importLayer(
+                    $dataset->file_path,
+                    $layer
+                );
 
                 $summary['successful_layers']++;
                 $summary['total_features'] += $result['imported_features'];
+
                 $summary['layers'][] = $result;
             } catch (Throwable $exception) {
                 $summary['failed_layers']++;
@@ -74,6 +83,7 @@ class GdbFeatureImportService
                     'layer_name' => $layer->name,
                     'source_layer_name' => $layer->source_layer_name,
                     'status' => 'failed',
+                    'imported_features' => 0,
                     'error' => $exception->getMessage(),
                 ];
             }
@@ -83,7 +93,7 @@ class GdbFeatureImportService
     }
 
     /**
-     * Import satu layer menggunakan GeoJSONSeq.
+     * Import satu layer.
      */
     public function importLayer(
         string $gdbPath,
@@ -93,7 +103,7 @@ class GdbFeatureImportService
 
         if (! $sourceLayer) {
             throw new RuntimeException(
-                "Source layer kosong untuk layer {$layer->name}."
+                "Source layer kosong: {$layer->name}"
             );
         }
 
@@ -126,8 +136,8 @@ class GdbFeatureImportService
                 &$batch
             ) {
                 /*
-                 * Hapus data lama hanya untuk layer ini.
-                 * Jika proses gagal, transaksi akan rollback.
+                 * Re-import hanya menghapus fitur pada layer ini.
+                 * Jika insert gagal, transaksi akan rollback.
                  */
                 DB::table('spatial_features')
                     ->where('layer_id', $layer->id)
@@ -137,20 +147,18 @@ class GdbFeatureImportService
 
                 if ($handle === false) {
                     throw new RuntimeException(
-                        'Tidak dapat membuka file hasil ekspor.'
+                        'Tidak dapat membaca file GeoJSONSeq.'
                     );
                 }
 
                 try {
                     while (($line = fgets($handle)) !== false) {
                         $line = trim($line);
+                        $line = ltrim($line, "\x1E");
 
                         if ($line === '') {
                             continue;
                         }
-
-                        // Mendukung RFC 8142 Record Separator.
-                        $line = ltrim($line, "\x1E");
 
                         $feature = json_decode(
                             $line,
@@ -186,6 +194,10 @@ class GdbFeatureImportService
                     $batch = [];
                 }
 
+                /*
+                 * Feature count diperbarui berdasarkan jumlah
+                 * fitur aktual yang berhasil masuk.
+                 */
                 $layer->update([
                     'feature_count' => $imported,
                     'import_status' => 'imported',
@@ -218,9 +230,8 @@ class GdbFeatureImportService
     }
 
     /**
-     * Ekspor layer ke GeoJSONSeq menggunakan GDAL.
+     * Export FileGDB ke GeoJSONSeq.
      */
-    
     private function exportLayer(
         string $gdbPath,
         string $sourceLayer,
@@ -251,28 +262,30 @@ class GdbFeatureImportService
 
         if (! $process->isSuccessful()) {
             throw new RuntimeException(
-                'GDAL gagal mengekspor layer '.$sourceLayer.': '.
+                "GDAL gagal mengekspor {$sourceLayer}: ".
                 $process->getErrorOutput()
             );
         }
 
-        if (! File::exists($outputFile) || File::size($outputFile) === 0) {
+        /*
+         * File kosong diperbolehkan.
+         * Beberapa topology layers memang memiliki 0 fitur.
+         */
+        if (! File::exists($outputFile)) {
             throw new RuntimeException(
-                'File hasil ekspor tidak terbentuk atau kosong.'
+                "File ekspor tidak ditemukan untuk {$sourceLayer}."
             );
         }
     }
 
-
     /**
-     * Mapping satu GeoJSON Feature ke struktur spatial_features.
+     * Mapping GeoJSON Feature.
      */
     private function mapFeature(
         array $feature,
         SpatialLayer $layer
     ): array {
         $properties = $feature['properties'] ?? [];
-
         $geometry = $feature['geometry'] ?? null;
 
         if (! is_array($properties)) {
@@ -281,22 +294,16 @@ class GdbFeatureImportService
 
         if ($geometry !== null && ! is_array($geometry)) {
             throw new RuntimeException(
-                'Format geometry tidak valid pada layer '.$layer->name
+                "Geometry tidak valid pada {$layer->name}."
             );
         }
-
-        /*
-         * FID diambil dari Feature.id.
-         * Tidak membuat FID buatan jika sumber tidak menyediakannya.
-         */
-        $sourceFid = isset($feature['id'])
-            ? (string) $feature['id']
-            : null;
 
         return [
             'id' => (string) Str::uuid(),
             'layer_id' => $layer->id,
-            'source_fid' => $sourceFid,
+            'source_fid' => isset($feature['id'])
+                ? (string) $feature['id']
+                : null,
             'feature_code' => null,
             'name' => null,
             'properties' => json_encode(
@@ -315,7 +322,7 @@ class GdbFeatureImportService
     }
 
     /**
-     * Insert batch dengan geometry PostGIS.
+     * Insert batch ke PostGIS.
      */
     private function insertBatch(
         array $features,
@@ -339,9 +346,11 @@ class GdbFeatureImportService
                     ?::jsonb,
                     CASE
                         WHEN ?::text IS NULL THEN NULL
-                        ELSE ST_SetSRID(
-                            ST_GeomFromGeoJSON(?),
-                            ?
+                        ELSE ST_Force3DZ(
+                            ST_SetSRID(
+                                ST_GeomFromGeoJSON(?),
+                                ?
+                            )
                         )
                     END,
                     ?,

@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Models\SpatialDataset;
-use App\Models\SpatialLayer;
 use App\Services\GIS\GdbFeatureImportService;
 use Illuminate\Console\Command;
 use Throwable;
@@ -12,9 +11,11 @@ class ImportGdbFeatures extends Command
 {
     protected $signature = 'gis:import-features
         {dataset : Dataset code}
-        {--layer= : Layer slug untuk import satu layer}';
+        {--layer= : Import satu layer berdasarkan slug}
+        {--type= : thematic atau topology}';
 
-    protected $description = 'Import GIS features dari FileGDB ke PostGIS';
+    protected $description =
+        'Import GIS features dari FileGDB ke PostGIS';
 
     public function handle(
         GdbFeatureImportService $importer
@@ -29,6 +30,29 @@ class ImportGdbFeatures extends Command
             return self::FAILURE;
         }
 
+        $layerType = $this->option('type');
+
+        if (
+            $layerType !== null &&
+            ! in_array($layerType, ['thematic', 'topology'], true)
+        ) {
+            $this->error(
+                'Jenis layer harus thematic atau topology.'
+            );
+
+            return self::FAILURE;
+        }
+
+        if ($this->option('layer') && $layerType !== null) {
+            $this->error(
+                'Gunakan --layer atau --type, bukan keduanya.'
+            );
+
+            return self::FAILURE;
+        }
+
+        $this->newLine();
+
         $this->info('Dataset: '.$dataset->name);
         $this->info('Code: '.$dataset->code);
 
@@ -40,9 +64,10 @@ class ImportGdbFeatures extends Command
                 );
             }
 
-            return $this->importAllLayers(
+            return $this->importMultipleLayers(
                 $importer,
-                $dataset
+                $dataset,
+                $layerType
             );
         } catch (Throwable $exception) {
             $this->error($exception->getMessage());
@@ -84,15 +109,37 @@ class ImportGdbFeatures extends Command
         return self::SUCCESS;
     }
 
-    private function importAllLayers(
+    private function importMultipleLayers(
         GdbFeatureImportService $importer,
-        SpatialDataset $dataset
+        SpatialDataset $dataset,
+        ?string $layerType
     ): int {
-        $this->warn(
-            'Mode import semua layer. Setiap layer diproses dalam transaksi terpisah.'
+        $this->warn('Import akan memproses layer secara berurutan.');
+
+        if ($layerType === null) {
+            $this->warn(
+                'Mode: seluruh thematic dan topology layers.'
+            );
+        } else {
+            $this->warn('Mode: '.$layerType);
+        }
+
+        if (! $this->confirm(
+            'Lanjutkan proses import? Layer yang sudah pernah diimpor akan di-reimport.'
+        )) {
+            $this->info('Import dibatalkan.');
+
+            return self::SUCCESS;
+        }
+
+        $result = $importer->importDataset(
+            $dataset,
+            $layerType
         );
 
-        $result = $importer->importDataset($dataset);
+        $this->newLine();
+
+        $this->info('Import selesai.');
 
         $this->table(
             ['Metric', 'Value'],
@@ -104,14 +151,20 @@ class ImportGdbFeatures extends Command
             ]
         );
 
-        $this->table(
-            ['Layer', 'Status', 'Imported', 'Error'],
-            collect($result['layers'])->map(fn ($item) => [
+        $rows = [];
+
+        foreach ($result['layers'] as $item) {
+            $rows[] = [
                 $item['layer_name'],
                 $item['status'],
                 $item['imported_features'] ?? 0,
                 $item['error'] ?? '-',
-            ])->toArray()
+            ];
+        }
+
+        $this->table(
+            ['Layer', 'Status', 'Features', 'Error'],
+            $rows
         );
 
         return $result['failed_layers'] > 0
