@@ -24,6 +24,9 @@ class SpatialStyle extends BaseModel
 
     public function layer(): BelongsTo
     {
-        return $this->belongsTo(SpatialLayer::class);
+        return $this->belongsTo(
+            SpatialLayer::class,
+            'layer_id'
+        );
     }
 }
