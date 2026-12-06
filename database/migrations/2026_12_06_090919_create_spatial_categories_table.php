@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -6,20 +7,31 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('spatial_categories', function (Blueprint $table) {
-            $table->id();
-            $table->timestamps();
+            $table->uuid('id')->primary();
+            $table->uuid('parent_id')->nullable();
+
+            $table->string('name', 150);
+            $table->string('slug', 150)->unique();
+            $table->text('description')->nullable();
+            $table->boolean('is_active')->default(true);
+
+            $table->timestampsTz();
+
+            $table->index('parent_id');
+            $table->index('is_active');
+        });
+
+        Schema::table('spatial_categories', function (Blueprint $table) {
+            $table->foreign('parent_id')
+                ->references('id')
+                ->on('spatial_categories')
+                ->nullOnDelete();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('spatial_categories');
