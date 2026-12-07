@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Documents\DocumentController;
+use App\Http\Controllers\Api\V1\Documents\DocumentCategoryController;
 use App\Http\Controllers\Api\V1\GIS\SpatialDatasetController;
 use App\Http\Controllers\Api\V1\GIS\SpatialCategoryController;
 use App\Http\Controllers\Api\V1\GIS\SpatialStyleController;
@@ -44,6 +46,27 @@ Route::prefix('v1')->group(function () {
     */
 
     Route::middleware(['auth:api', 'active.session'])->group(function () {
+
+        /*
+        |--------------------------------------------------------------------------
+        | Document Management
+        |--------------------------------------------------------------------------
+        */
+        Route::prefix('document-categories')->name('document-categories.')->controller(DocumentCategoryController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:document-categories.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:document-categories.manage')->name('store');
+            Route::get('/{category}', 'show')->middleware('permission:document-categories.view')->name('show');
+            Route::put('/{category}', 'update')->middleware('permission:document-categories.manage')->name('update');
+            Route::delete('/{category}', 'destroy')->middleware('permission:document-categories.manage')->name('destroy');
+        });
+
+        Route::prefix('documents')->name('documents.')->controller(DocumentController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:documents.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:documents.create')->name('store');
+            Route::get('/{document}', 'show')->middleware('permission:documents.view')->name('show');
+            Route::put('/{document}', 'update')->middleware('permission:documents.update')->name('update');
+            Route::delete('/{document}', 'destroy')->middleware('permission:documents.delete')->name('destroy');
+        });
 
         /*
         |--------------------------------------------------------------------------
