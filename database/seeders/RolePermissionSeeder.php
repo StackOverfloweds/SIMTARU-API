@@ -60,6 +60,11 @@ class RolePermissionSeeder extends Seeder
                 'slug' => 'gis.layers.view',
                 'module' => 'gis',
             ],
+            [
+                'name' => 'View GIS Features',
+                'slug' => 'gis.features.view',
+                'module' => 'gis',
+            ],
         ];
 
         foreach ($permissions as $permission) {

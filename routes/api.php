@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\GIS\SpatialDatasetController;
+use App\Http\Controllers\Api\V1\GIS\SpatialFeatureController;
 use App\Http\Controllers\Api\V1\GIS\SpatialLayerController;
 use Illuminate\Support\Facades\Route;
 
@@ -115,5 +116,34 @@ Route::prefix('v1')->group(function () {
                     ->middleware('permission:gis.layers.view')
                     ->name('datasets.layers.index');
             });
+
+        
+        /*
+        |--------------------------------------------------------------------------
+        | Spatial Features
+        |--------------------------------------------------------------------------
+        */
+
+        Route::prefix('layers/{layer}/features')
+        ->name('layers.features.')
+        ->controller(SpatialFeatureController::class)
+        ->group(function () {
+            // GeoJSON harus didaftarkan sebelum parameter {feature}.
+            Route::get('/geojson', 'geojson')
+                ->middleware('permission:gis.features.view')
+                ->name('geojson');
+
+            Route::get('/count', 'count')
+                ->middleware('permission:gis.features.view')
+                ->name('count');
+
+            Route::get('/', 'index')
+                ->middleware('permission:gis.features.view')
+                ->name('index');
+
+            Route::get('/{feature}', 'show')
+                ->middleware('permission:gis.features.view')
+                ->name('show');
+        });
     });
 });
