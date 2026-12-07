@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\GIS\SpatialDatasetController;
+use App\Http\Controllers\Api\V1\GIS\SpatialCategoryController;
+use App\Http\Controllers\Api\V1\GIS\SpatialStyleController;
 use App\Http\Controllers\Api\V1\GIS\SpatialFeatureController;
 use App\Http\Controllers\Api\V1\GIS\SpatialLayerController;
 use Illuminate\Support\Facades\Route;
@@ -100,6 +102,44 @@ Route::prefix('v1')->group(function () {
 
                         Route::get('/{layer}', 'show')
                             ->middleware('permission:gis.layers.view')
+                            ->name('show');
+                    });
+
+                /*
+                |--------------------------------------------------------------------------
+                | Spatial Categories
+                |--------------------------------------------------------------------------
+                */
+
+                Route::prefix('categories')
+                    ->name('categories.')
+                    ->controller(SpatialCategoryController::class)
+                    ->group(function () {
+                        Route::get('/', 'index')
+                            ->middleware('permission:gis.categories.view')
+                            ->name('index');
+
+                        Route::get('/{category}', 'show')
+                            ->middleware('permission:gis.categories.view')
+                            ->name('show');
+                    });
+
+                /*
+                |--------------------------------------------------------------------------
+                | Spatial Styles
+                |--------------------------------------------------------------------------
+                */
+
+                Route::prefix('layers/{layer}/styles')
+                    ->name('layers.styles.')
+                    ->controller(SpatialStyleController::class)
+                    ->group(function () {
+                        Route::get('/', 'index')
+                            ->middleware('permission:gis.styles.view')
+                            ->name('index');
+
+                        Route::get('/{style}', 'show')
+                            ->middleware('permission:gis.styles.view')
                             ->name('show');
                     });
 
