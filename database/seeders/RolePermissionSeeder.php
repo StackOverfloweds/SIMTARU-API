@@ -54,10 +54,31 @@ class RolePermissionSeeder extends Seeder
                 'slug' => 'gis.datasets.delete',
                 'module' => 'gis',
             ],
+
+            [
+                'name' => 'View GIS Layers',
+                'slug' => 'gis.layers.view',
+                'module' => 'gis',
+            ],
+            [
+                'name' => 'View GIS Features',
+                'slug' => 'gis.features.view',
+                'module' => 'gis',
+            ],
+            [
+                'name' => 'View GIS Categories',
+                'slug' => 'gis.categories.view',
+                'module' => 'gis',
+            ],
+            [
+                'name' => 'View GIS Styles',
+                'slug' => 'gis.styles.view',
+                'module' => 'gis',
+            ],
         ];
 
         foreach ($permissions as $permission) {
-            Permission::firstOrCreate(
+            Permission::updateOrCreate(
                 ['slug' => $permission['slug']],
                 [
                     'name' => $permission['name'],
