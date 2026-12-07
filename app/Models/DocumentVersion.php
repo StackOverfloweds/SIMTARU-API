@@ -26,6 +26,11 @@ class DocumentVersion extends BaseModel
         ];
     }
 
+    public function uploader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
     public function document(): BelongsTo
     {
         return $this->belongsTo(Document::class);

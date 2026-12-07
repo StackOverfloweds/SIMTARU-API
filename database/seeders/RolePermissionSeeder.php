@@ -25,18 +25,14 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'Create Roles', 'slug' => 'roles.create', 'module' => 'roles'],
             ['name' => 'Update Roles', 'slug' => 'roles.update', 'module' => 'roles'],
             ['name' => 'Delete Roles', 'slug' => 'roles.delete', 'module' => 'roles'],
-
-            // Regions
-            ['name' => 'View Regions', 'slug' => 'regions.view', 'module' => 'regions'],
-            ['name' => 'Create Regions', 'slug' => 'regions.create', 'module' => 'regions'],
-            ['name' => 'Update Regions', 'slug' => 'regions.update', 'module' => 'regions'],
-            ['name' => 'Delete Regions', 'slug' => 'regions.delete', 'module' => 'regions'],
-
-            // Regional Profiles
-            ['name' => 'View Regional Profiles', 'slug' => 'regional-profiles.view', 'module' => 'regional-profiles'],
-            ['name' => 'Create Regional Profiles', 'slug' => 'regional-profiles.create', 'module' => 'regional-profiles'],
-            ['name' => 'Update Regional Profiles', 'slug' => 'regional-profiles.update', 'module' => 'regional-profiles'],
-            ['name' => 'Delete Regional Profiles', 'slug' => 'regional-profiles.delete', 'module' => 'regional-profiles'],
+            // Document Management
+            ['name' => 'View Documents', 'slug' => 'documents.view', 'module' => 'documents'],
+            ['name' => 'Create Documents', 'slug' => 'documents.create', 'module' => 'documents'],
+            ['name' => 'Update Documents', 'slug' => 'documents.update', 'module' => 'documents'],
+            ['name' => 'Delete Documents', 'slug' => 'documents.delete', 'module' => 'documents'],
+            ['name' => 'Download Documents', 'slug' => 'documents.download', 'module' => 'documents'],
+            ['name' => 'View Document Categories', 'slug' => 'document-categories.view', 'module' => 'documents'],
+            ['name' => 'Manage Document Categories', 'slug' => 'document-categories.manage', 'module' => 'documents'],
 
             // GIS - Spatial Datasets
             [
@@ -120,6 +116,14 @@ class RolePermissionSeeder extends Seeder
                 ]
             );
         }
+        // Remove retired Region permissions from roles and permission records.
+        $obsolete = Permission::where('module', 'regions')
+            ->orWhere('module', 'regional-profiles')
+            ->get();
+        foreach ($obsolete as $permission) {
+            $permission->roles()->detach();
+            $permission->delete();
+        }
         $allPermissions = Permission::all();
 
         $superAdmin = Role::where('slug', 'super-admin')->firstOrFail();
@@ -166,12 +170,11 @@ class RolePermissionSeeder extends Seeder
         // Operator: akses operasional
         $operator->permissions()->sync(
             Permission::whereIn('slug', [
-                'regions.view',
-                'regions.create',
-                'regions.update',
-                'regional-profiles.view',
-                'regional-profiles.create',
-                'regional-profiles.update',
+                'documents.view',
+                'documents.create',
+                'documents.update',
+                'documents.download',
+                'document-categories.view',
             ])->pluck('id')->all()
         );
 

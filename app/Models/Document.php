@@ -37,8 +37,8 @@ class Document extends BaseModel
             ->ofMany('version_number', 'max');
     }
 
-    public function planningDocuments(): HasMany
+    public function creator(): BelongsTo
     {
-        return $this->hasMany(PlanningDocument::class);
+        return $this->belongsTo(User::class, 'created_by');
     }
 }
