@@ -12,19 +12,19 @@ class Role extends BaseModel
         'description',
     ];
 
-    public function users(): BelongsToMany
-    {
-        return $this->belongsToMany(
-            User::class,
-            'role_user'
-        );
-    }
-
     public function permissions(): BelongsToMany
     {
         return $this->belongsToMany(
             Permission::class,
             'permission_role'
-        );
+        )->withTimestamps();
+    }
+
+    public function users()
+    {
+        return $this->belongsToMany(
+            User::class,
+            'role_user'
+        )->withTimestamps();
     }
 }

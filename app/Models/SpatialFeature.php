@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SpatialFeature extends BaseModel
@@ -9,6 +10,7 @@ class SpatialFeature extends BaseModel
     protected $fillable = [
         'layer_id',
         'feature_code',
+        'source_fid',
         'name',
         'properties',
         'geom',
@@ -27,5 +29,17 @@ class SpatialFeature extends BaseModel
             SpatialLayer::class,
             'layer_id'
         );
+    }
+
+    public function scopeWithGeometry(Builder $query): Builder
+    {
+        return $query->whereNotNull('geom');
+    }
+
+    public function scopeForLayer(
+        Builder $query,
+        string $layerId
+    ): Builder {
+        return $query->where('layer_id', $layerId);
     }
 }

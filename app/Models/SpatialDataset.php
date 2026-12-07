@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SpatialDataset extends BaseModel
@@ -15,6 +16,12 @@ class SpatialDataset extends BaseModel
         'status',
         'metadata',
         'created_by',
+
+        'original_filename',
+        'file_path',
+        'file_size',
+        'imported_at',
+        'error_message',
     ];
 
     protected function casts(): array
@@ -22,11 +29,26 @@ class SpatialDataset extends BaseModel
         return [
             'source_srid' => 'integer',
             'metadata' => 'array',
+            'file_size' => 'integer',
+            'imported_at' => 'datetime',
         ];
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function layers(): HasMany
     {
         return $this->hasMany(SpatialLayer::class, 'dataset_id');
+    }
+
+    public function domains(): HasMany
+    {
+        return $this->hasMany(
+            SpatialDomain::class,
+            'dataset_id'
+        );
     }
 }
