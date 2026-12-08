@@ -1,8 +1,14 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Complaints\AdminComplaintController;
+use App\Http\Controllers\Api\V1\Complaints\ComplaintWordFilterController;
+use App\Http\Controllers\Api\V1\Complaints\PublicComplaintController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
 use App\Http\Controllers\Api\V1\Documents\DocumentCategoryController;
+use App\Http\Controllers\Api\V1\News\NewsController;
+use App\Http\Controllers\Api\V1\News\NewsCategoryController;
+use App\Http\Controllers\Api\V1\News\PublicNewsController;
 use App\Http\Controllers\Api\V1\GIS\SpatialDatasetController;
 use App\Http\Controllers\Api\V1\GIS\SpatialCategoryController;
 use App\Http\Controllers\Api\V1\GIS\SpatialStyleController;
@@ -34,10 +40,53 @@ Route::prefix('v1')->group(function () {
 
             // Protected routes
             Route::middleware(['auth:api', 'active.session'])->group(function () {
+
+        /* News Management */
+        Route::prefix('news-categories')->name('news-categories.')->controller(NewsCategoryController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:news-categories.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:news-categories.manage')->name('store');
+            Route::get('/{category}', 'show')->middleware('permission:news-categories.view')->name('show');
+            Route::put('/{category}', 'update')->middleware('permission:news-categories.manage')->name('update');
+            Route::delete('/{category}', 'destroy')->middleware('permission:news-categories.manage')->name('destroy');
+        });
+        Route::prefix('news')->name('news.')->controller(NewsController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:news.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:news.create')->name('store');
+            Route::get('/{news}', 'show')->middleware('permission:news.view')->name('show');
+            Route::put('/{news}', 'update')->middleware('permission:news.update')->name('update');
+            Route::delete('/{news}', 'destroy')->middleware('permission:news.delete')->name('destroy');
+            Route::post('/{news}/submit', 'submit')->middleware('permission:news.submit')->name('submit');
+            Route::post('/{news}/approve', 'approve')->middleware('permission:news.review')->name('approve');
+            Route::post('/{news}/request-revision', 'requestRevision')->middleware('permission:news.review')->name('request-revision');
+            Route::post('/{news}/publish', 'publish')->middleware('permission:news.publish')->name('publish');
+            Route::patch('/{news}/enabled', 'toggleEnabled')->middleware('permission:news.publish')->name('enabled');
+            Route::post('/{news}/archive', 'archive')->middleware('permission:news.publish')->name('archive');
+        });
                 Route::post('/logout', 'logout')->name('logout');
                 Route::get('/me', 'me')->name('me');
             });
         });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Public News API
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('public/news')->name('public.news.')->controller(PublicNewsController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/categories', 'categories')->name('categories');
+        Route::get('/{slug}', 'show')->name('show');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Public Complaint API
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('public/complaints')->name('public.complaints.')->middleware('throttle:10,1')->controller(PublicComplaintController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+    });
 
     /*
     |--------------------------------------------------------------------------
@@ -46,6 +95,28 @@ Route::prefix('v1')->group(function () {
     */
 
     Route::middleware(['auth:api', 'active.session'])->group(function () {
+
+        /* News Management */
+        Route::prefix('news-categories')->name('news-categories.')->controller(NewsCategoryController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:news-categories.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:news-categories.manage')->name('store');
+            Route::get('/{category}', 'show')->middleware('permission:news-categories.view')->name('show');
+            Route::put('/{category}', 'update')->middleware('permission:news-categories.manage')->name('update');
+            Route::delete('/{category}', 'destroy')->middleware('permission:news-categories.manage')->name('destroy');
+        });
+        Route::prefix('news')->name('news.')->controller(NewsController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:news.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:news.create')->name('store');
+            Route::get('/{news}', 'show')->middleware('permission:news.view')->name('show');
+            Route::put('/{news}', 'update')->middleware('permission:news.update')->name('update');
+            Route::delete('/{news}', 'destroy')->middleware('permission:news.delete')->name('destroy');
+            Route::post('/{news}/submit', 'submit')->middleware('permission:news.submit')->name('submit');
+            Route::post('/{news}/approve', 'approve')->middleware('permission:news.review')->name('approve');
+            Route::post('/{news}/request-revision', 'requestRevision')->middleware('permission:news.review')->name('request-revision');
+            Route::post('/{news}/publish', 'publish')->middleware('permission:news.publish')->name('publish');
+            Route::patch('/{news}/enabled', 'toggleEnabled')->middleware('permission:news.publish')->name('enabled');
+            Route::post('/{news}/archive', 'archive')->middleware('permission:news.publish')->name('archive');
+        });
 
         /*
         |--------------------------------------------------------------------------
@@ -66,6 +137,25 @@ Route::prefix('v1')->group(function () {
             Route::get('/{document}', 'show')->middleware('permission:documents.view')->name('show');
             Route::put('/{document}', 'update')->middleware('permission:documents.update')->name('update');
             Route::delete('/{document}', 'destroy')->middleware('permission:documents.delete')->name('destroy');
+        });
+
+        
+        /*
+        |--------------------------------------------------------------------------
+        | Complaint Management
+        |--------------------------------------------------------------------------
+        */
+        Route::prefix('complaints')->name('complaints.')->controller(AdminComplaintController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:complaints.view')->name('index');
+            Route::patch('/{complaint}/hide', 'hide')->middleware('permission:complaints.moderate')->name('hide');
+            Route::patch('/{complaint}/restore', 'restore')->middleware('permission:complaints.moderate')->name('restore');
+            Route::delete('/{complaint}', 'destroy')->middleware('permission:complaints.delete')->name('destroy');
+        });
+        Route::prefix('complaint-word-filters')->name('complaint-word-filters.')->controller(ComplaintWordFilterController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:complaint-filters.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:complaint-filters.manage')->name('store');
+            Route::put('/{filter}', 'update')->middleware('permission:complaint-filters.manage')->name('update');
+            Route::delete('/{filter}', 'destroy')->middleware('permission:complaint-filters.manage')->name('destroy');
         });
 
         /*

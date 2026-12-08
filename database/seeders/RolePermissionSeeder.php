@@ -33,6 +33,16 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'Download Documents', 'slug' => 'documents.download', 'module' => 'documents'],
             ['name' => 'View Document Categories', 'slug' => 'document-categories.view', 'module' => 'documents'],
             ['name' => 'Manage Document Categories', 'slug' => 'document-categories.manage', 'module' => 'documents'],
+            // News Management
+            ['name' => 'View News', 'slug' => 'news.view', 'module' => 'news'],
+            ['name' => 'Create News', 'slug' => 'news.create', 'module' => 'news'],
+            ['name' => 'Update News', 'slug' => 'news.update', 'module' => 'news'],
+            ['name' => 'Delete News', 'slug' => 'news.delete', 'module' => 'news'],
+            ['name' => 'Submit News for Review', 'slug' => 'news.submit', 'module' => 'news'],
+            ['name' => 'Review News', 'slug' => 'news.review', 'module' => 'news'],
+            ['name' => 'Publish News', 'slug' => 'news.publish', 'module' => 'news'],
+            ['name' => 'View News Categories', 'slug' => 'news-categories.view', 'module' => 'news'],
+            ['name' => 'Manage News Categories', 'slug' => 'news-categories.manage', 'module' => 'news'],
 
             // GIS - Spatial Datasets
             [
@@ -71,6 +81,33 @@ class RolePermissionSeeder extends Seeder
                 'slug' => 'gis.styles.view',
                 'module' => 'gis',
             ],
+            // Complaint Management
+            [
+                'name' => 'View Complaints',
+                'slug' => 'complaints.view',
+                'module' => 'complaints',
+            ],
+            [
+                'name' => 'Moderate Complaints',
+                'slug' => 'complaints.moderate',
+                'module' => 'complaints',
+            ],
+            [
+                'name' => 'Delete Complaints',
+                'slug' => 'complaints.delete',
+                'module' => 'complaints',
+            ],
+            [
+                'name' => 'View Complaint Filters',
+                'slug' => 'complaint-filters.view',
+                'module' => 'complaints',
+            ],
+            [
+                'name' => 'Manage Complaint Filters',
+                'slug' => 'complaint-filters.manage',
+                'module' => 'complaints',
+            ],
+               
         ];
 
         foreach ($permissions as $permission) {
@@ -175,6 +212,11 @@ class RolePermissionSeeder extends Seeder
                 'documents.update',
                 'documents.download',
                 'document-categories.view',
+                'news.view',
+                'news.create',
+                'news.update',
+                'news.submit',
+                'news-categories.view',
             ])->pluck('id')->all()
         );
 

@@ -9,10 +9,12 @@ use Illuminate\Validation\ValidationException;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use RuntimeException;
 use App\Models\Role;
+use App\Services\Logging\ActivityLogService;
 class AuthService
 {
     public function __construct(
-        protected AuthSessionService $sessionService
+        protected AuthSessionService $sessionService,
+        protected ActivityLogService $activityLogService
     ) {}
 
     
@@ -86,6 +88,16 @@ class AuthService
             $user->forceFill([
                 'last_login_at' => now(),
             ])->save();
+
+            $this->activityLogService->log(
+                action: 'login',
+                module: 'auth',
+                description: 'User berhasil login.',
+                properties: [
+                    'session_id' => $session['session_id'],
+                ],
+                actor: $user
+            );
         } catch (\Throwable $exception) {
             try {
                 JWTAuth::setToken($token)->invalidate();
@@ -111,7 +123,20 @@ class AuthService
      */
     public function logout(User $user, string $token): bool
     {
-        return $this->sessionService->revoke($user, $token);
+        $revoked = $this->sessionService->revoke($user, $token);
+
+        if (!$revoked) {
+            return false;
+        }
+
+        $this->activityLogService->log(
+            action: 'logout',
+            module: 'auth',
+            description: 'User berhasil logout.',
+            actor: $user
+        );
+
+        return true;
     }
 
     /**
