@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Complaints\AdminComplaintController;
+use App\Http\Controllers\Api\V1\Complaints\ComplaintWordFilterController;
+use App\Http\Controllers\Api\V1\Complaints\PublicComplaintController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
 use App\Http\Controllers\Api\V1\Documents\DocumentCategoryController;
 use App\Http\Controllers\Api\V1\News\NewsController;
@@ -77,6 +80,16 @@ Route::prefix('v1')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
+    | Public Complaint API
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('public/complaints')->name('public.complaints.')->middleware('throttle:10,1')->controller(PublicComplaintController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
     | Protected API Routes
     |--------------------------------------------------------------------------
     */
@@ -124,6 +137,25 @@ Route::prefix('v1')->group(function () {
             Route::get('/{document}', 'show')->middleware('permission:documents.view')->name('show');
             Route::put('/{document}', 'update')->middleware('permission:documents.update')->name('update');
             Route::delete('/{document}', 'destroy')->middleware('permission:documents.delete')->name('destroy');
+        });
+
+        
+        /*
+        |--------------------------------------------------------------------------
+        | Complaint Management
+        |--------------------------------------------------------------------------
+        */
+        Route::prefix('complaints')->name('complaints.')->controller(AdminComplaintController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:complaints.view')->name('index');
+            Route::patch('/{complaint}/hide', 'hide')->middleware('permission:complaints.moderate')->name('hide');
+            Route::patch('/{complaint}/restore', 'restore')->middleware('permission:complaints.moderate')->name('restore');
+            Route::delete('/{complaint}', 'destroy')->middleware('permission:complaints.delete')->name('destroy');
+        });
+        Route::prefix('complaint-word-filters')->name('complaint-word-filters.')->controller(ComplaintWordFilterController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:complaint-filters.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:complaint-filters.manage')->name('store');
+            Route::put('/{filter}', 'update')->middleware('permission:complaint-filters.manage')->name('update');
+            Route::delete('/{filter}', 'destroy')->middleware('permission:complaint-filters.manage')->name('destroy');
         });
 
         /*

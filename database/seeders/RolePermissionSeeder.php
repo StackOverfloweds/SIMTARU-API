@@ -81,6 +81,33 @@ class RolePermissionSeeder extends Seeder
                 'slug' => 'gis.styles.view',
                 'module' => 'gis',
             ],
+            // Complaint Management
+            [
+                'name' => 'View Complaints',
+                'slug' => 'complaints.view',
+                'module' => 'complaints',
+            ],
+            [
+                'name' => 'Moderate Complaints',
+                'slug' => 'complaints.moderate',
+                'module' => 'complaints',
+            ],
+            [
+                'name' => 'Delete Complaints',
+                'slug' => 'complaints.delete',
+                'module' => 'complaints',
+            ],
+            [
+                'name' => 'View Complaint Filters',
+                'slug' => 'complaint-filters.view',
+                'module' => 'complaints',
+            ],
+            [
+                'name' => 'Manage Complaint Filters',
+                'slug' => 'complaint-filters.manage',
+                'module' => 'complaints',
+            ],
+               
         ];
 
         foreach ($permissions as $permission) {
