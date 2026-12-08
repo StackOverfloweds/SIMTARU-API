@@ -7,7 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Complaint;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-
+use App\Services\Logging\ActivityLogService;
 class AdminComplaintController extends Controller
 {
     public function index(Request $request): JsonResponse
@@ -44,10 +44,21 @@ class AdminComplaintController extends Controller
             'moderation_note' => $request->input('note'),
         ])->save();
 
+        app(ActivityLogService::class)->log(
+            action: 'hidden',
+            module: 'complaints',
+            description: 'Menyembunyikan komentar pengaduan.',
+            subject: $item,
+            properties: [
+                'moderation_note' => $item->moderation_note,
+            ],
+            actor: $request->user()
+        );
+
         return ApiResponse::success('Komentar berhasil disembunyikan.');
     }
 
-    public function restore(string $complaint): JsonResponse
+    public function restore(Request $request, string $complaint): JsonResponse
     {
         $item = Complaint::withTrashed()->findOrFail($complaint);
 
@@ -60,6 +71,14 @@ class AdminComplaintController extends Controller
             'moderated_by'    => null,
             'moderation_note' => null,
         ])->save();
+
+        app(ActivityLogService::class)->log(
+            action: 'restored',
+            module: 'complaints',
+            description: 'Menampilkan kembali komentar pengaduan.',
+            subject: $item,
+            actor: $request->user()
+        );
 
         return ApiResponse::success('Komentar berhasil ditampilkan kembali.');
     }
@@ -75,6 +94,17 @@ class AdminComplaintController extends Controller
             ])->save();
 
             $item->delete();
+
+            app(ActivityLogService::class)->log(
+                action: 'deleted',
+                module: 'complaints',
+                description: 'Menghapus komentar pengaduan.',
+                subject: $item,
+                properties: [
+                    'moderation_note' => $item->moderation_note,
+                ],
+                actor: $request->user()
+            );
         }
 
         return ApiResponse::success('Komentar berhasil dihapus.');

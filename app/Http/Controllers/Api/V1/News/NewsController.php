@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-
+use App\Services\Logging\ActivityLogService;
 class NewsController extends Controller
 {
     private const RELATIONS = ['category', 'author', 'reviewer'];
@@ -84,6 +84,18 @@ class NewsController extends Controller
 
         $news = News::create($data);
 
+        app(ActivityLogService::class)->log(
+            action: 'created',
+            module: 'news',
+            description: 'Membuat berita baru.',
+            subject: $news,
+            properties: [
+                'title' => $news->title,
+                'status' => $news->status,
+            ],
+            actor: $request->user()
+        );
+
         return ApiResponse::success(
             'Berita berhasil dibuat.',
             new NewsResource($news->load(self::RELATIONS)),
@@ -138,7 +150,19 @@ class NewsController extends Controller
             $data['review_notes'] = null;
         }
 
-        $news->update($data);
+        $oldStatus = $news->status;
+        app(ActivityLogService::class)->log(
+            action: 'updated',
+            module: 'news',
+            description: 'Memperbarui berita.',
+            subject: $news,
+            properties: [
+                'title' => $news->title,
+                'old_status' => $oldStatus,
+                'new_status' => $news->status,
+            ],
+            actor: $user
+        );
 
         return ApiResponse::success(
             'Berita berhasil diperbarui.',
@@ -164,6 +188,15 @@ class NewsController extends Controller
             'review_notes' => null,
         ]);
 
+        app(ActivityLogService::class)->log(
+            action: 'submitted_for_review',
+            module: 'news',
+            description: 'Mengirim berita untuk proses review.',
+            subject: $news,
+            properties: ['title' => $news->title],
+            actor: $request->user()
+        );
+
         return ApiResponse::success(
             'Berita berhasil dikirim untuk review.',
             new NewsResource($news->refresh()->load(self::RELATIONS))
@@ -188,6 +221,15 @@ class NewsController extends Controller
             'reviewed_at'  => now(),
             'review_notes' => $request->input('review_notes'),
         ]);
+
+        app(ActivityLogService::class)->log(
+            action: 'approved',
+            module: 'news',
+            description: 'Menyetujui dan menerbitkan berita.',
+            subject: $news,
+            properties: ['title' => $news->title],
+            actor: $request->user()
+        );
 
         return ApiResponse::success(
             'Berita disetujui dan diterbitkan.',
@@ -217,6 +259,15 @@ class NewsController extends Controller
             'review_notes' => $request->input('review_notes'),
         ]);
 
+        app(ActivityLogService::class)->log(
+            action: 'revision_requested',
+            module: 'news',
+            description: 'Mengembalikan berita untuk revisi.',
+            subject: $news,
+            properties: ['title' => $news->title],
+            actor: $request->user()
+        );
+
         return ApiResponse::success(
             'Berita dikembalikan untuk revisi.',
             new NewsResource($news->refresh()->load(self::RELATIONS))
@@ -242,6 +293,15 @@ class NewsController extends Controller
             'review_notes' => $request->input('review_notes'),
         ]);
 
+        app(ActivityLogService::class)->log(
+            action: 'published',
+            module: 'news',
+            description: 'Menerbitkan berita secara langsung.',
+            subject: $news,
+            properties: ['title' => $news->title],
+            actor: $request->user()
+        );
+
         return ApiResponse::success(
             'Berita langsung diterbitkan oleh Admin.',
             new NewsResource($news->refresh()->load(self::RELATIONS))
@@ -264,7 +324,19 @@ class NewsController extends Controller
             return ApiResponse::error('Hanya berita published yang dapat diaktifkan.', null, 409);
         }
 
-        $news->update(['is_enabled' => $isEnabled]);
+        $oldValue = $news->update(['is_enabled' => $isEnabled]);
+
+        app(ActivityLogService::class)->log(
+            action: 'visibility_changed',
+            module: 'news',
+            description: 'Mengubah status tampil berita.',
+            subject: $news,
+            properties: [
+                'old_value' => $oldValue,
+                'new_value' => $isEnabled,
+            ],
+            actor: $request->user()
+        );
 
         return ApiResponse::success(
             'Pengaturan tampil berita diperbarui.',
@@ -283,6 +355,15 @@ class NewsController extends Controller
             'is_enabled' => false,
         ]);
 
+        app(ActivityLogService::class)->log(
+            action: 'archived',
+            module: 'news',
+            description: 'Mengarsipkan berita.',
+            subject: $news,
+            properties: ['title' => $news->title],
+            actor: $request->user()
+        );
+
         return ApiResponse::success(
             'Berita berhasil diarsipkan.',
             new NewsResource($news->refresh()->load(self::RELATIONS))
@@ -300,6 +381,15 @@ class NewsController extends Controller
         }
 
         $news->delete();
+
+        app(ActivityLogService::class)->log(
+            action: 'deleted',
+            module: 'news',
+            description: 'Menghapus berita.',
+            subject: $news,
+            properties: ['title' => $news->title],
+            actor: $request->user()
+        );
 
         return ApiResponse::success('Berita berhasil dihapus.');
     }

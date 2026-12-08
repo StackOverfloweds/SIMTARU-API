@@ -10,7 +10,7 @@ use App\Services\ComplaintProfanityFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-
+use App\Services\Logging\ActivityLogService;
 class PublicComplaintController extends Controller
 {
     private function formatPublicComplaint(Complaint $item): array
@@ -65,6 +65,17 @@ class PublicComplaintController extends Controller
             'status'       => 'published',
             'is_hidden'    => false,
         ]);
+
+        app(ActivityLogService::class)->log(
+            action: 'submitted',
+            module: 'complaints',
+            description: 'Komentar pengaduan publik berhasil dikirim.',
+            subject: $complaint,
+            properties: [
+                'display_name' => $complaint->display_name,
+                'status' => $complaint->status,
+            ]
+        );
 
         return ApiResponse::success(
             'Komentar berhasil dikirim.',
