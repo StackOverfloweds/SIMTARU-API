@@ -6,20 +6,35 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('activity_logs', function (Blueprint $table) {
-            $table->id();
-            $table->timestamps();
+            $table->uuid('id')->primary();
+
+            $table->foreignUuid('user_id')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
+
+            $table->string('action', 100);
+            $table->string('module', 100);
+            $table->text('description')->nullable();
+
+            $table->string('subject_type')->nullable();
+            $table->uuid('subject_id')->nullable();
+
+            $table->string('ip_address', 45)->nullable();
+            $table->jsonb('properties')->nullable();
+
+            $table->timestampTz('created_at')->useCurrent();
+
+            $table->index(['module', 'action']);
+            $table->index(['user_id', 'created_at']);
+            $table->index('created_at');
+            $table->index(['subject_type', 'subject_id']);
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('activity_logs');
