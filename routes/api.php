@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Access\RoleController;
+use App\Http\Controllers\Api\V1\Access\PermissionController;
+use App\Http\Controllers\Api\V1\Access\UserManagementController;
 use App\Http\Controllers\Api\V1\Complaints\AdminComplaintController;
 use App\Http\Controllers\Api\V1\Complaints\ComplaintWordFilterController;
 use App\Http\Controllers\Api\V1\Complaints\PublicComplaintController;
@@ -40,6 +43,42 @@ Route::prefix('v1')->group(function () {
 
             // Protected routes
             Route::middleware(['auth:api', 'active.session'])->group(function () {
+
+        /* Role & Access Control */
+        Route::prefix('roles')->name('roles.')->controller(RoleController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:roles.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:roles.create')->name('store');
+            Route::get('/{role}', 'show')->middleware('permission:roles.view')->name('show');
+            Route::put('/{role}', 'update')->middleware('permission:roles.update')->name('update');
+            Route::delete('/{role}', 'destroy')->middleware('permission:roles.delete')->name('destroy');
+            Route::put('/{role}/permissions', 'syncPermissions')->middleware('permission:roles.update')->name('permissions.sync');
+        });
+
+        Route::prefix('permissions')->name('permissions.')->controller(PermissionController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:permissions.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:permissions.create')->name('store');
+            Route::put('/{permission}', 'update')->middleware('permission:permissions.update')->name('update');
+            Route::delete('/{permission}', 'destroy')->middleware('permission:permissions.delete')->name('destroy');
+        });
+
+        Route::prefix('users')->name('users.')->controller(UserManagementController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:users.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:users.create')->name('store');
+            Route::get('/{user}', 'show')->middleware('permission:users.view')->name('show');
+            Route::put('/{user}', 'update')->middleware('permission:users.update')->name('update');
+            Route::delete('/{user}', 'destroy')->middleware('permission:users.delete')->name('destroy');
+            Route::put('/{user}/roles', 'syncRoles')->middleware('permission:users.roles.manage')->name('roles.sync');
+        });
+
+        Route::get('/auth/permissions', function (\Illuminate\Http\Request $request) {
+            $user = $request->user('api');
+            return \App\Helpers\ApiResponse::success('Hak akses pengguna aktif.', [
+                'roles' => $user->roles()->select('roles.id', 'roles.name', 'roles.slug')->get(),
+                'permissions' => $user->hasRole('super-admin')
+                    ? \App\Models\Permission::query()->orderBy('module')->orderBy('slug')->pluck('slug')->values()
+                    : $user->roles()->with('permissions:id,slug')->get()->pluck('permissions')->flatten()->pluck('slug')->unique()->values(),
+            ]);
+        })->name('auth.permissions');
 
         /* News Management */
         Route::prefix('news-categories')->name('news-categories.')->controller(NewsCategoryController::class)->group(function () {
