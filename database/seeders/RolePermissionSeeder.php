@@ -181,6 +181,7 @@ class RolePermissionSeeder extends Seeder
         $public->permissions()->sync(
             Permission::whereIn('slug', [
                 'gis.datasets.view',
+                'documents.view',
             ])->pluck('id')->all()
         );
 

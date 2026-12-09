@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Access\RoleController;
 use App\Http\Controllers\Api\V1\Access\PermissionController;
 use App\Http\Controllers\Api\V1\Access\UserManagementController;
+use App\Http\Controllers\Api\V1\Auth\MyProfileController;
 use App\Http\Controllers\Api\V1\Complaints\AdminComplaintController;
 use App\Http\Controllers\Api\V1\Complaints\ComplaintWordFilterController;
 use App\Http\Controllers\Api\V1\Complaints\PublicComplaintController;
@@ -103,8 +104,37 @@ Route::prefix('v1')->group(function () {
         });
                 Route::post('/logout', 'logout')->name('logout');
                 Route::get('/me', 'me')->name('me');
+
+                // Self-service account profile: users can only modify their own account.
+                Route::get('/profile', [MyProfileController::class, 'show'])->name('profile.show');
+                Route::put('/profile', [MyProfileController::class, 'update'])->name('profile.update');
+                Route::put('/profile/password', [MyProfileController::class, 'updatePassword'])->name('profile.password.update');
             });
         });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Public GIS API (read-only)
+    |--------------------------------------------------------------------------
+    | Semua endpoint di bawah hanya GET dan tidak memakai middleware auth.
+    | Endpoint tulis tetap berada di grup protected dengan permission masing-masing.
+    */
+    Route::prefix('public/gis')->name('public.gis.')->group(function () {
+        Route::get('/datasets', [SpatialDatasetController::class, 'index'])->name('datasets.index');
+        Route::get('/datasets/{dataset}', [SpatialDatasetController::class, 'show'])->name('datasets.show');
+        Route::get('/datasets/{dataset}/layers', [SpatialLayerController::class, 'index'])->name('datasets.layers.index');
+
+        Route::get('/layers/{layer}', [SpatialLayerController::class, 'show'])->name('layers.show');
+        Route::get('/layers/{layer}/fields', [SpatialLayerController::class, 'fields'])->name('layers.fields');
+        Route::get('/layers/{layer}/statistics', [SpatialLayerController::class, 'statistics'])->name('layers.statistics');
+        Route::get('/layers/{layer}/styles', [SpatialStyleController::class, 'index'])->name('layers.styles.index');
+        Route::get('/layers/{layer}/styles/{style}', [SpatialStyleController::class, 'show'])->name('layers.styles.show');
+
+        Route::get('/layers/{layer}/features/geojson', [SpatialFeatureController::class, 'geojson'])->name('layers.features.geojson');
+        Route::get('/layers/{layer}/features/count', [SpatialFeatureController::class, 'count'])->name('layers.features.count');
+        Route::get('/layers/{layer}/features', [SpatialFeatureController::class, 'index'])->name('layers.features.index');
+        Route::get('/layers/{layer}/features/{feature}', [SpatialFeatureController::class, 'show'])->name('layers.features.show');
+    });
 
     /*
     |--------------------------------------------------------------------------
