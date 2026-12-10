@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Access\ActivityLogController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Access\RoleController;
 use App\Http\Controllers\Api\V1\Access\PermissionController;
@@ -69,6 +70,12 @@ Route::prefix('v1')->group(function () {
             Route::put('/{user}', 'update')->middleware('permission:users.update')->name('update');
             Route::delete('/{user}', 'destroy')->middleware('permission:users.delete')->name('destroy');
             Route::put('/{user}/roles', 'syncRoles')->middleware('permission:users.roles.manage')->name('roles.sync');
+        });
+
+        /* Audit & Integration Logs (Super Admin only) */
+        Route::prefix('activity-logs')->name('activity-logs.')->controller(ActivityLogController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:activity-logs.view')->name('index');
+            Route::get('/integrations', 'integrations')->middleware('permission:activity-logs.view')->name('integrations');
         });
 
         Route::get('/auth/permissions', function (\Illuminate\Http\Request $request) {

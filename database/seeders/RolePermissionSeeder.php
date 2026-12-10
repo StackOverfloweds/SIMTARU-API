@@ -27,6 +27,9 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'Update Permissions', 'slug' => 'permissions.update', 'module' => 'permissions'],
             ['name' => 'Delete Permissions', 'slug' => 'permissions.delete', 'module' => 'permissions'],
 
+            // Audit & Activity Logs
+            ['name' => 'View Activity Logs', 'slug' => 'activity-logs.view', 'module' => 'activity-logs'],
+
             // Roles
             ['name' => 'View Roles', 'slug' => 'roles.view', 'module' => 'roles'],
             ['name' => 'Create Roles', 'slug' => 'roles.create', 'module' => 'roles'],
