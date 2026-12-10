@@ -210,6 +210,8 @@ Route::prefix('v1')->group(function () {
         Route::prefix('documents')->name('documents.')->controller(DocumentController::class)->group(function () {
             Route::get('/', 'index')->middleware('permission:documents.view')->name('index');
             Route::post('/', 'store')->middleware('permission:documents.create')->name('store');
+            Route::get('/{document}/download', 'download')->middleware('permission:documents.view')->name('download');
+            Route::get('/{document}/versions/{version}/download', 'downloadVersion')->middleware('permission:documents.view')->name('versions.download');
             Route::get('/{document}', 'show')->middleware('permission:documents.view')->name('show');
             Route::put('/{document}', 'update')->middleware('permission:documents.update')->name('update');
             Route::delete('/{document}', 'destroy')->middleware('permission:documents.delete')->name('destroy');
