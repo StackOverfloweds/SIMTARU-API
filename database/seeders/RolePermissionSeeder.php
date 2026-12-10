@@ -19,6 +19,16 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'Create Users', 'slug' => 'users.create', 'module' => 'users'],
             ['name' => 'Update Users', 'slug' => 'users.update', 'module' => 'users'],
             ['name' => 'Delete Users', 'slug' => 'users.delete', 'module' => 'users'],
+            ['name' => 'Manage User Roles', 'slug' => 'users.roles.manage', 'module' => 'users'],
+
+            // Permission Catalog
+            ['name' => 'View Permissions', 'slug' => 'permissions.view', 'module' => 'permissions'],
+            ['name' => 'Create Permissions', 'slug' => 'permissions.create', 'module' => 'permissions'],
+            ['name' => 'Update Permissions', 'slug' => 'permissions.update', 'module' => 'permissions'],
+            ['name' => 'Delete Permissions', 'slug' => 'permissions.delete', 'module' => 'permissions'],
+
+            // Audit & Activity Logs
+            ['name' => 'View Activity Logs', 'slug' => 'activity-logs.view', 'module' => 'activity-logs'],
 
             // Roles
             ['name' => 'View Roles', 'slug' => 'roles.view', 'module' => 'roles'],
@@ -174,6 +184,7 @@ class RolePermissionSeeder extends Seeder
         $public->permissions()->sync(
             Permission::whereIn('slug', [
                 'gis.datasets.view',
+                'documents.view',
             ])->pluck('id')->all()
         );
 
@@ -199,7 +210,7 @@ class RolePermissionSeeder extends Seeder
         $admin->permissions()->sync(
             $allPermissions
                 ->reject(fn ($permission) =>
-                    str_starts_with($permission->slug, 'roles.')
+                    str_starts_with($permission->slug, 'roles.') || str_starts_with($permission->slug, 'permissions.')
                 )
                 ->modelKeys()
         );

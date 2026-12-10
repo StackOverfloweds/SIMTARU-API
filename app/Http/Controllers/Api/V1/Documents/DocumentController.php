@@ -125,6 +125,59 @@ class DocumentController extends Controller
         );
     }
 
+    /**
+     * Download the latest file version of a published public document.
+     */
+    public function download(Document $document)
+    {
+        if ($document->status !== 'published' || $document->visibility !== 'public') {
+            return ApiResponse::error('Dokumen tidak tersedia untuk diunduh.', null, 404);
+        }
+
+        $version = $document->latestVersion;
+
+        if (! $version) {
+            return ApiResponse::error('File dokumen belum tersedia.', null, 404);
+        }
+
+        return $this->downloadStoredVersion($version);
+    }
+
+    /**
+     * Download a specific version belonging to the requested document.
+     */
+    public function downloadVersion(Document $document, DocumentVersion $version)
+    {
+        if ($document->status !== 'published' || $document->visibility !== 'public') {
+            return ApiResponse::error('Dokumen tidak tersedia untuk diunduh.', null, 404);
+        }
+
+        if ((string) $version->document_id !== (string) $document->getKey()) {
+            return ApiResponse::error('Versi dokumen tidak ditemukan.', null, 404);
+        }
+
+        return $this->downloadStoredVersion($version);
+    }
+
+    /**
+     * Stream a private file from its configured storage disk.
+     */
+    private function downloadStoredVersion(DocumentVersion $version)
+    {
+        $diskName = $version->storage_disk ?: 'local';
+        $disk = Storage::disk($diskName);
+
+        if (! $version->storage_path || ! $disk->exists($version->storage_path)) {
+            return ApiResponse::error('File dokumen tidak ditemukan pada penyimpanan.', null, 404);
+        }
+
+        return $disk->download(
+            $version->storage_path,
+            $version->original_name ?: basename($version->storage_path),
+            $version->mime_type ? ['Content-Type' => $version->mime_type] : []
+        );
+    }
+
     public function show(Document $document)
     {
         $document->load([

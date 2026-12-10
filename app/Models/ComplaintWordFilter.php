@@ -9,6 +9,8 @@ class ComplaintWordFilter extends BaseModel
         'normalized_word',
         'is_active',
         'created_by'];
+
+        
         
     protected function casts(): array {
          return [
