@@ -1,6 +1,11 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Access\ActivityLogController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Access\RoleController;
+use App\Http\Controllers\Api\V1\Access\PermissionController;
+use App\Http\Controllers\Api\V1\Access\UserManagementController;
+use App\Http\Controllers\Api\V1\Auth\MyProfileController;
 use App\Http\Controllers\Api\V1\Complaints\AdminComplaintController;
 use App\Http\Controllers\Api\V1\Complaints\ComplaintWordFilterController;
 use App\Http\Controllers\Api\V1\Complaints\PublicComplaintController;
@@ -41,6 +46,48 @@ Route::prefix('v1')->group(function () {
             // Protected routes
             Route::middleware(['auth:api', 'active.session'])->group(function () {
 
+        /* Role & Access Control */
+        Route::prefix('roles')->name('roles.')->controller(RoleController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:roles.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:roles.create')->name('store');
+            Route::get('/{role}', 'show')->middleware('permission:roles.view')->name('show');
+            Route::put('/{role}', 'update')->middleware('permission:roles.update')->name('update');
+            Route::delete('/{role}', 'destroy')->middleware('permission:roles.delete')->name('destroy');
+            Route::put('/{role}/permissions', 'syncPermissions')->middleware('permission:roles.update')->name('permissions.sync');
+        });
+
+        Route::prefix('permissions')->name('permissions.')->controller(PermissionController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:permissions.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:permissions.create')->name('store');
+            Route::put('/{permission}', 'update')->middleware('permission:permissions.update')->name('update');
+            Route::delete('/{permission}', 'destroy')->middleware('permission:permissions.delete')->name('destroy');
+        });
+
+        Route::prefix('users')->name('users.')->controller(UserManagementController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:users.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:users.create')->name('store');
+            Route::get('/{user}', 'show')->middleware('permission:users.view')->name('show');
+            Route::put('/{user}', 'update')->middleware('permission:users.update')->name('update');
+            Route::delete('/{user}', 'destroy')->middleware('permission:users.delete')->name('destroy');
+            Route::put('/{user}/roles', 'syncRoles')->middleware('permission:users.roles.manage')->name('roles.sync');
+        });
+
+        /* Audit & Integration Logs (Super Admin only) */
+        Route::prefix('activity-logs')->name('activity-logs.')->controller(ActivityLogController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:activity-logs.view')->name('index');
+            Route::get('/integrations', 'integrations')->middleware('permission:activity-logs.view')->name('integrations');
+        });
+
+        Route::get('/auth/permissions', function (\Illuminate\Http\Request $request) {
+            $user = $request->user('api');
+            return \App\Helpers\ApiResponse::success('Hak akses pengguna aktif.', [
+                'roles' => $user->roles()->select('roles.id', 'roles.name', 'roles.slug')->get(),
+                'permissions' => $user->hasRole('super-admin')
+                    ? \App\Models\Permission::query()->orderBy('module')->orderBy('slug')->pluck('slug')->values()
+                    : $user->roles()->with('permissions:id,slug')->get()->pluck('permissions')->flatten()->pluck('slug')->unique()->values(),
+            ]);
+        })->name('auth.permissions');
+
         /* News Management */
         Route::prefix('news-categories')->name('news-categories.')->controller(NewsCategoryController::class)->group(function () {
             Route::get('/', 'index')->middleware('permission:news-categories.view')->name('index');
@@ -64,8 +111,37 @@ Route::prefix('v1')->group(function () {
         });
                 Route::post('/logout', 'logout')->name('logout');
                 Route::get('/me', 'me')->name('me');
+
+                // Self-service account profile: users can only modify their own account.
+                Route::get('/profile', [MyProfileController::class, 'show'])->name('profile.show');
+                Route::put('/profile', [MyProfileController::class, 'update'])->name('profile.update');
+                Route::put('/profile/password', [MyProfileController::class, 'updatePassword'])->name('profile.password.update');
             });
         });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Public GIS API (read-only)
+    |--------------------------------------------------------------------------
+    | Semua endpoint di bawah hanya GET dan tidak memakai middleware auth.
+    | Endpoint tulis tetap berada di grup protected dengan permission masing-masing.
+    */
+    Route::prefix('public/gis')->name('public.gis.')->group(function () {
+        Route::get('/datasets', [SpatialDatasetController::class, 'index'])->name('datasets.index');
+        Route::get('/datasets/{dataset}', [SpatialDatasetController::class, 'show'])->name('datasets.show');
+        Route::get('/datasets/{dataset}/layers', [SpatialLayerController::class, 'index'])->name('datasets.layers.index');
+
+        Route::get('/layers/{layer}', [SpatialLayerController::class, 'show'])->name('layers.show');
+        Route::get('/layers/{layer}/fields', [SpatialLayerController::class, 'fields'])->name('layers.fields');
+        Route::get('/layers/{layer}/statistics', [SpatialLayerController::class, 'statistics'])->name('layers.statistics');
+        Route::get('/layers/{layer}/styles', [SpatialStyleController::class, 'index'])->name('layers.styles.index');
+        Route::get('/layers/{layer}/styles/{style}', [SpatialStyleController::class, 'show'])->name('layers.styles.show');
+
+        Route::get('/layers/{layer}/features/geojson', [SpatialFeatureController::class, 'geojson'])->name('layers.features.geojson');
+        Route::get('/layers/{layer}/features/count', [SpatialFeatureController::class, 'count'])->name('layers.features.count');
+        Route::get('/layers/{layer}/features', [SpatialFeatureController::class, 'index'])->name('layers.features.index');
+        Route::get('/layers/{layer}/features/{feature}', [SpatialFeatureController::class, 'show'])->name('layers.features.show');
+    });
 
     /*
     |--------------------------------------------------------------------------
@@ -134,6 +210,8 @@ Route::prefix('v1')->group(function () {
         Route::prefix('documents')->name('documents.')->controller(DocumentController::class)->group(function () {
             Route::get('/', 'index')->middleware('permission:documents.view')->name('index');
             Route::post('/', 'store')->middleware('permission:documents.create')->name('store');
+            Route::get('/{document}/download', 'download')->middleware('permission:documents.view')->name('download');
+            Route::get('/{document}/versions/{version}/download', 'downloadVersion')->middleware('permission:documents.view')->name('versions.download');
             Route::get('/{document}', 'show')->middleware('permission:documents.view')->name('show');
             Route::put('/{document}', 'update')->middleware('permission:documents.update')->name('update');
             Route::delete('/{document}', 'destroy')->middleware('permission:documents.delete')->name('destroy');

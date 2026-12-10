@@ -6,6 +6,8 @@ use App\Models\ComplaintWordFilter;
 
 class ComplaintProfanityFilter
 {
+
+    
     public function normalize(string $value): string
     {
         $value = mb_strtolower($value, 'UTF-8');
