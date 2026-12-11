@@ -19,6 +19,8 @@ use App\Http\Controllers\Api\V1\GIS\SpatialCategoryController;
 use App\Http\Controllers\Api\V1\GIS\SpatialStyleController;
 use App\Http\Controllers\Api\V1\GIS\SpatialFeatureController;
 use App\Http\Controllers\Api\V1\GIS\SpatialLayerController;
+use App\Http\Controllers\Api\V1\GIS\SpatialPlanController;
+use App\Http\Controllers\Api\V1\GIS\SpatialThematicDataController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -272,6 +274,32 @@ Route::prefix('v1')->group(function () {
                             ->middleware('permission:gis.datasets.delete')
                             ->name('destroy');
                     });
+
+                /*
+                |--------------------------------------------------------------------------
+                | Thematic Data Management
+                |--------------------------------------------------------------------------
+                */
+                Route::prefix('thematic-data')->name('thematic-data.')->controller(SpatialThematicDataController::class)->group(function () {
+                    Route::get('/', 'index')->middleware('permission:gis.thematic-data.view')->name('index');
+                    Route::post('/', 'store')->middleware('permission:gis.thematic-data.create')->name('store');
+                    Route::get('/{thematicData}', 'show')->middleware('permission:gis.thematic-data.view')->name('show');
+                    Route::put('/{thematicData}', 'update')->middleware('permission:gis.thematic-data.update')->name('update');
+                    Route::delete('/{thematicData}', 'destroy')->middleware('permission:gis.thematic-data.delete')->name('destroy');
+                });
+
+                /*
+                |--------------------------------------------------------------------------
+                | RTRW & RDTR Plan Management
+                |--------------------------------------------------------------------------
+                */
+                Route::prefix('plans')->name('plans.')->controller(SpatialPlanController::class)->group(function () {
+                    Route::get('/', 'index')->middleware('permission:gis.plans.view')->name('index');
+                    Route::post('/', 'store')->middleware('permission:gis.plans.create')->name('store');
+                    Route::get('/{plan}', 'show')->middleware('permission:gis.plans.view')->name('show');
+                    Route::put('/{plan}', 'update')->middleware('permission:gis.plans.update')->name('update');
+                    Route::delete('/{plan}', 'destroy')->middleware('permission:gis.plans.delete')->name('destroy');
+                });
 
                 /*
                 |--------------------------------------------------------------------------
