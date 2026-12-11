@@ -87,6 +87,11 @@ class RolePermissionSeeder extends Seeder
                     'module' => 'gis',
                 ],
                 [
+                    'name' => 'Manage GIS Categories',
+                    'slug' => 'gis.categories.manage',
+                    'module' => 'gis',
+                ],
+                [
                     'name' => 'View GIS Styles',
                     'slug' => 'gis.styles.view',
                     'module' => 'gis',
@@ -105,6 +110,11 @@ class RolePermissionSeeder extends Seeder
                 [
                     'name' => 'Delete Complaints',
                     'slug' => 'complaints.delete',
+                    'module' => 'complaints',
+                ],
+                [
+                    'name' => 'Handle Spatial Complaints',
+                    'slug' => 'complaints.handle',
                     'module' => 'complaints',
                 ],
                 [

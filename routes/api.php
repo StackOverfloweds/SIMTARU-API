@@ -129,9 +129,10 @@ Route::prefix('v1')->group(function () {
     | Endpoint tulis tetap berada di grup protected dengan permission masing-masing.
     */
     Route::prefix('public/gis')->name('public.gis.')->group(function () {
+        Route::get('/plans', [SpatialPlanController::class, 'publicIndex'])->name('plans.index');
         Route::get('/datasets', [SpatialDatasetController::class, 'index'])->name('datasets.index');
         Route::get('/datasets/{dataset}', [SpatialDatasetController::class, 'show'])->name('datasets.show');
-        Route::get('/datasets/{dataset}/layers', [SpatialLayerController::class, 'index'])->name('datasets.layers.index');
+        Route::get('/datasets/{dataset}/layers', [SpatialLayerController::class, 'publicIndex'])->name('datasets.layers.index');
 
         Route::get('/layers/{layer}', [SpatialLayerController::class, 'show'])->name('layers.show');
         Route::get('/layers/{layer}/fields', [SpatialLayerController::class, 'fields'])->name('layers.fields');
@@ -143,6 +144,19 @@ Route::prefix('v1')->group(function () {
         Route::get('/layers/{layer}/features/count', [SpatialFeatureController::class, 'count'])->name('layers.features.count');
         Route::get('/layers/{layer}/features', [SpatialFeatureController::class, 'index'])->name('layers.features.index');
         Route::get('/layers/{layer}/features/{feature}', [SpatialFeatureController::class, 'show'])->name('layers.features.show');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Public Documents API
+    |--------------------------------------------------------------------------
+    | Hanya dokumen berstatus published dan visibility public yang dapat
+    | ditemukan atau diunduh tanpa autentikasi.
+    */
+    Route::prefix('public/documents')->name('public.documents.')->controller(DocumentController::class)->group(function () {
+        Route::get('/', 'publicIndex')->name('index');
+        Route::get('/{document}/download', 'download')->name('download');
+        Route::get('/{document}/versions/{version}/download', 'downloadVersion')->name('versions.download');
     });
 
     /*
@@ -164,6 +178,8 @@ Route::prefix('v1')->group(function () {
     Route::prefix('public/complaints')->name('public.complaints.')->middleware('throttle:10,1')->controller(PublicComplaintController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
+        Route::post('/spatial-reports', 'storeSpatialReport')->name('spatial-reports.store');
+        Route::post('/track', 'track')->name('track');
     });
 
     /*
@@ -227,6 +243,9 @@ Route::prefix('v1')->group(function () {
         */
         Route::prefix('complaints')->name('complaints.')->controller(AdminComplaintController::class)->group(function () {
             Route::get('/', 'index')->middleware('permission:complaints.view')->name('index');
+            Route::get('/{complaint}', 'show')->middleware('permission:complaints.view')->name('show');
+            Route::patch('/{complaint}/handling-status', 'updateHandlingStatus')->middleware('permission:complaints.handle')->name('handling-status');
+            Route::get('/{complaint}/attachments/{attachment}', 'downloadAttachment')->middleware('permission:complaints.view')->name('attachments.download');
             Route::patch('/{complaint}/hide', 'hide')->middleware('permission:complaints.moderate')->name('hide');
             Route::patch('/{complaint}/restore', 'restore')->middleware('permission:complaints.moderate')->name('restore');
             Route::delete('/{complaint}', 'destroy')->middleware('permission:complaints.delete')->name('destroy');
@@ -311,6 +330,10 @@ Route::prefix('v1')->group(function () {
                     ->name('layers.')
                     ->controller(SpatialLayerController::class)
                     ->group(function () {
+                        Route::put('/{layer}', 'update')
+                            ->middleware('permission:gis.layers.update')
+                            ->name('update');
+
                         Route::get('/{layer}/fields', 'fields')
                             ->middleware('permission:gis.layers.view')
                             ->name('fields');
@@ -341,6 +364,18 @@ Route::prefix('v1')->group(function () {
                         Route::get('/{category}', 'show')
                             ->middleware('permission:gis.categories.view')
                             ->name('show');
+
+                        Route::post('/', 'store')
+                            ->middleware('permission:gis.categories.manage')
+                            ->name('store');
+
+                        Route::put('/{category}', 'update')
+                            ->middleware('permission:gis.categories.manage')
+                            ->name('update');
+
+                        Route::delete('/{category}', 'destroy')
+                            ->middleware('permission:gis.categories.manage')
+                            ->name('destroy');
                     });
 
                 /*
@@ -356,6 +391,18 @@ Route::prefix('v1')->group(function () {
                         Route::get('/', 'index')
                             ->middleware('permission:gis.styles.view')
                             ->name('index');
+
+                        Route::post('/', 'store')
+                            ->middleware('permission:gis.styles.manage')
+                            ->name('store');
+
+                        Route::put('/{style}', 'update')
+                            ->middleware('permission:gis.styles.manage')
+                            ->name('update');
+
+                        Route::delete('/{style}', 'destroy')
+                            ->middleware('permission:gis.styles.manage')
+                            ->name('destroy');
 
                         Route::get('/{style}', 'show')
                             ->middleware('permission:gis.styles.view')

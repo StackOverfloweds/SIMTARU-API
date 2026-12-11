@@ -123,11 +123,15 @@ class NewsController extends Controller
             return ApiResponse::forbidden('Anda hanya dapat mengubah berita yang Anda buat.');
         }
 
-        if ($news->status === 'published' && !$this->isAdmin($user)) {
-            return ApiResponse::error('Berita yang sudah diterbitkan hanya dapat diubah oleh Admin.', null, 403);
+        $isAdmin = $this->isAdmin($user);
+        if (in_array($news->status, ['published', 'archived', 'scheduled'], true) && !$isAdmin) {
+            return ApiResponse::error('Berita published, scheduled, atau archived hanya dapat diubah oleh Admin.', null, 403);
         }
 
         $data = $request->validated();
+        if (array_key_exists('status', $data) && !$isAdmin && $data['status'] !== 'draft') {
+            return ApiResponse::forbidden('Hanya Admin yang dapat mengubah status publikasi berita.');
+        }
         $image = $data['thumbnail'] ?? null;
         unset($data['thumbnail']);
 
@@ -143,14 +147,23 @@ class NewsController extends Controller
             $data['thumbnail'] = $newPath;
         }
 
-        if (($data['status'] ?? null) === 'in_review') {
-            $data['is_enabled'] = false;
-            $data['reviewed_by'] = null;
-            $data['reviewed_at'] = null;
-            $data['review_notes'] = null;
+        $oldStatus = $news->status;
+        if (array_key_exists('status', $data)) {
+            if ($data['status'] === 'published') {
+                $data['is_enabled'] = true;
+                if ($oldStatus !== 'published' || !$news->published_at) {
+                    $data['published_at'] = now();
+                }
+            } elseif (in_array($data['status'], ['scheduled', 'archived', 'draft'], true)) {
+                $data['is_enabled'] = false;
+                if ($data['status'] === 'scheduled') {
+                    $data['published_at'] = null;
+                }
+            }
         }
 
-        $oldStatus = $news->status;
+        $news->update($data);
+
         app(ActivityLogService::class)->log(
             action: 'updated',
             module: 'news',

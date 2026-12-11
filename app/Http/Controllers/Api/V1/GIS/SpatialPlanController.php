@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1\GIS;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\GIS\SpatialPlanResource;
+use App\Http\Resources\GIS\PublicSpatialPlanResource;
 use App\Models\SpatialLayer;
+use App\Models\SpatialCategory;
 use App\Models\SpatialPlan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -12,6 +14,48 @@ use Illuminate\Validation\Rule;
 
 class SpatialPlanController extends Controller
 {
+    /**
+     * Daftar publik rencana tata ruang yang sudah dipublikasikan.
+     * Layer hanya disertakan jika aktif, terlihat, dan dataset sudah diimpor.
+     */
+    public function publicIndex(Request $request)
+    {
+        $validated = $request->validate([
+            'plan_type' => ['nullable', Rule::in(['rtrw', 'rdtr'])],
+            'category' => ['nullable', 'string', 'max:100'],
+            'q' => ['nullable', 'string', 'max:150'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $query = SpatialPlan::query()
+            ->where('status', 'published')
+            ->with([
+                'dataset' => fn ($query) => $query->where('status', 'imported'),
+                'categoryRelation:id,name,slug,plan_types',
+                'layer' => fn ($query) => $query
+                    ->where('is_active', true)
+                    ->where('is_visible', true)
+                    ->whereHas('dataset', fn ($dataset) => $dataset->where('status', 'imported')),
+                'document' => fn ($query) => $query
+                    ->where('status', 'published')
+                    ->where('visibility', 'public'),
+            ])
+            ->when($validated['plan_type'] ?? null, fn (Builder $query, string $type) => $query->where('plan_type', $type))
+            ->when($validated['category'] ?? null, fn (Builder $query, string $category) => $query->where(function (Builder $q) use ($category) { $q->where('category', $category)->orWhereHas('categoryRelation', fn (Builder $c) => $c->where('name', $category)); }))
+            ->when($validated['q'] ?? null, function (Builder $query, string $term) {
+                $query->where(function (Builder $query) use ($term) {
+                    $query->where('name', 'ILIKE', "%{$term}%")
+                        ->orWhere('code', 'ILIKE', "%{$term}%")
+                        ->orWhere('area', 'ILIKE', "%{$term}%");
+                });
+            })
+            ->latest();
+
+        return PublicSpatialPlanResource::collection(
+            $query->paginate($validated['per_page'] ?? 50)->withQueryString()
+        );
+    }
+
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -23,7 +67,7 @@ class SpatialPlanController extends Controller
         ]);
 
         $query = SpatialPlan::query()
-            ->with(['dataset:id,name,code,status', 'layer:id,name,geometry_type,feature_count', 'document:id,title,status,visibility'])
+            ->with(['dataset:id,name,code,status', 'layer:id,name,geometry_type,feature_count', 'document:id,title,status,visibility', 'categoryRelation:id,name,slug,plan_types'])
             ->where('plan_type', $validated['plan_type'])
             ->when($validated['q'] ?? null, function (Builder $query, string $term) {
                 $query->where(function (Builder $query) use ($term) {
@@ -33,7 +77,7 @@ class SpatialPlanController extends Controller
                         ->orWhere('source', 'ILIKE', "%{$term}%");
                 });
             })
-            ->when($validated['category'] ?? null, fn (Builder $query, string $category) => $query->where('category', $category))
+            ->when($validated['category'] ?? null, fn (Builder $query, string $category) => $query->where(function (Builder $q) use ($category) { $q->where('category', $category)->orWhereHas('categoryRelation', fn (Builder $c) => $c->where('name', $category)); }))
             ->when($validated['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->latest();
 
@@ -42,7 +86,7 @@ class SpatialPlanController extends Controller
 
     public function show(SpatialPlan $plan): SpatialPlanResource
     {
-        $plan->load(['dataset:id,name,code,status', 'layer:id,name,geometry_type,feature_count', 'document:id,title,status,visibility']);
+        $plan->load(['dataset:id,name,code,status', 'layer:id,name,geometry_type,feature_count', 'document:id,title,status,visibility', 'categoryRelation:id,name,slug,plan_types']);
         return new SpatialPlanResource($plan);
     }
 
@@ -52,7 +96,7 @@ class SpatialPlanController extends Controller
         $validated = $this->normalizeSpatialReferences($validated);
         $validated['created_by'] = $request->user('api')?->getAuthIdentifier();
         $plan = SpatialPlan::create($validated);
-        $plan->load(['dataset:id,name,code,status', 'layer:id,name,geometry_type,feature_count', 'document:id,title,status,visibility']);
+        $plan->load(['dataset:id,name,code,status', 'layer:id,name,geometry_type,feature_count', 'document:id,title,status,visibility', 'categoryRelation:id,name,slug,plan_types']);
 
         return (new SpatialPlanResource($plan))->response()->setStatusCode(201);
     }
@@ -62,7 +106,7 @@ class SpatialPlanController extends Controller
         $validated = $this->validatedData($request, $plan);
         $validated = $this->normalizeSpatialReferences($validated);
         $plan->update($validated);
-        $plan->load(['dataset:id,name,code,status', 'layer:id,name,geometry_type,feature_count', 'document:id,title,status,visibility']);
+        $plan->load(['dataset:id,name,code,status', 'layer:id,name,geometry_type,feature_count', 'document:id,title,status,visibility', 'categoryRelation:id,name,slug,plan_types']);
 
         return new SpatialPlanResource($plan);
     }
@@ -82,11 +126,13 @@ class SpatialPlanController extends Controller
             $uniqueCode->ignore($plan->getKey());
         }
 
-        return $request->validate([
+        $validated = $request->validate([
             'plan_type' => [$plan ? 'sometimes' : 'required', Rule::in(['rtrw', 'rdtr'])],
             'name' => [$plan ? 'sometimes' : 'required', 'string', 'max:200'],
             'code' => [$plan ? 'sometimes' : 'required', 'string', 'max:100', $uniqueCode],
-            'category' => [$plan ? 'sometimes' : 'required', 'string', 'max:100'],
+            'category' => ['sometimes', 'nullable', 'string', 'max:100'],
+            // category_id is optional only for legacy clients; the updated UI always sends it.
+            'category_id' => ['sometimes', 'nullable', 'uuid', 'exists:spatial_categories,id'],
             'area' => ['sometimes', 'nullable', 'string', 'max:200'],
             'status' => ['sometimes', Rule::in(['draft', 'review', 'published'])],
             'period' => ['sometimes', 'nullable', 'string', 'max:50'],
@@ -96,6 +142,32 @@ class SpatialPlanController extends Controller
             'layer_id' => ['sometimes', 'nullable', 'uuid', 'exists:spatial_layers,id'],
             'document_id' => ['sometimes', 'nullable', 'uuid', 'exists:documents,id'],
         ]);
+
+        $planType = $validated['plan_type'] ?? $plan?->plan_type;
+        if (!empty($validated['category_id'])) {
+            $category = SpatialCategory::query()->findOrFail($validated['category_id']);
+            if (!$category->is_active) {
+                abort(422, 'Kategori yang dipilih sudah nonaktif.');
+            }
+            if (!in_array($planType, $category->plan_types ?? [], true)) {
+                abort(422, 'Kategori tidak berlaku untuk jenis rencana ' . strtoupper((string) $planType) . '.');
+            }
+            $validated['category'] = $category->name;
+        } elseif (!empty($validated['category'])) {
+            // Keep old integrations working while linking known category labels to the master table.
+            $category = SpatialCategory::query()->where('name', $validated['category'])->first();
+            if ($category) {
+                if (!$category->is_active || !in_array($planType, $category->plan_types ?? [], true)) {
+                    abort(422, 'Kategori tidak aktif atau tidak berlaku untuk jenis rencana ini.');
+                }
+                $validated['category_id'] = $category->id;
+                $validated['category'] = $category->name;
+            }
+        } elseif (!$plan) {
+            abort(422, 'Klasifikasi kategori wajib dipilih.');
+        }
+
+        return $validated;
     }
 
     private function normalizeSpatialReferences(array $data): array

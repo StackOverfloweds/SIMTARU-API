@@ -7,9 +7,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SpatialPlan extends BaseModel
 {
     protected $fillable = [
-        'plan_type', 'name', 'code', 'category', 'area', 'status',
+        'plan_type', 'name', 'code', 'category', 'category_id', 'area', 'status',
         'period', 'description', 'source', 'dataset_id', 'layer_id', 'document_id', 'created_by',
     ];
+
+    public function categoryRelation(): BelongsTo
+    {
+        return $this->belongsTo(SpatialCategory::class, 'category_id');
+    }
 
     public function dataset(): BelongsTo
     {
