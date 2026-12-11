@@ -104,6 +104,53 @@ class SpatialLayerController extends Controller
     }
 
     /**
+     * GET /public/gis/datasets/{dataset}/layers
+     * Katalog publik hanya menampilkan layer dari dataset imported yang aktif dan terlihat.
+     * Filter visibilitas ditetapkan di server agar tidak bergantung pada query boolean browser.
+     */
+    public function publicIndex(Request $request, SpatialDataset $dataset): JsonResponse
+    {
+        abort_unless($dataset->status === 'imported', 404, 'Dataset publik tidak ditemukan.');
+
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:150'],
+            'geometry_type' => ['nullable', 'string', 'max:50'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $filters['is_visible'] = true;
+        $filters['is_active'] = true;
+        $filters['published_plan_only'] = true;
+
+        $layers = $this->layerService->getDatasetLayers($dataset, $filters);
+        $layers->through(
+            fn (SpatialLayer $layer) => (new SpatialLayerResource($layer))->resolve()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Layer publik berhasil ditemukan.',
+            'data' => $layers->items(),
+            'meta' => [
+                'dataset' => [
+                    'id' => $dataset->id,
+                    'name' => $dataset->name,
+                    'code' => $dataset->code,
+                ],
+                'pagination' => [
+                    'current_page' => $layers->currentPage(),
+                    'per_page' => $layers->perPage(),
+                    'total' => $layers->total(),
+                    'last_page' => $layers->lastPage(),
+                    'from' => $layers->firstItem(),
+                    'to' => $layers->lastItem(),
+                ],
+            ],
+        ]);
+    }
+
+    /**
      * GET /gis/layers/{layer}
      */
     public function show(SpatialLayer $layer): JsonResponse
@@ -123,6 +170,40 @@ class SpatialLayerController extends Controller
                     'status' => $layer->dataset->status,
                 ],
             ],
+            'meta' => null,
+        ]);
+    }
+
+    /**
+     * PUT /gis/layers/{layer}
+     * Memperbarui metadata dan pengaturan visibilitas layer.
+     */
+    public function update(Request $request, SpatialLayer $layer): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:200'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'is_visible' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
+            'sort_order' => ['sometimes', 'integer', 'min:0'],
+        ]);
+
+        if ($validated === []) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tidak ada perubahan layer yang dikirim.',
+                'errors' => ['payload' => ['Minimal satu atribut layer harus dikirim.']],
+            ], 422);
+        }
+
+        $layer->fill($validated);
+        $layer->save();
+        $layer = $this->layerService->getLayer($layer->fresh());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pengaturan layer berhasil diperbarui.',
+            'data' => (new SpatialLayerResource($layer))->resolve(),
             'meta' => null,
         ]);
     }

@@ -4,6 +4,7 @@ namespace App\Services\GIS;
 
 use App\Models\SpatialDataset;
 use App\Models\SpatialDomain;
+use App\Models\SpatialCategory;
 use App\Models\SpatialLayer;
 use App\Models\SpatialLayerField;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,8 @@ class GdbMetadataImportService
                 ]
             );
 
-            $layerMap = $this->importLayers($dataset, $scan);
+            $categoryMap = $this->ensureSpatialCategories();
+            $layerMap = $this->importLayers($dataset, $scan, $categoryMap);
             $domainMap = $this->importDomains($dataset, $scan);
             $fieldCount = $this->importFields(
                 $scan,
@@ -117,9 +119,71 @@ class GdbMetadataImportService
         }
     }
 
+    private function ensureSpatialCategories(): array
+    {
+        $definitions = [
+            'pola-ruang' => [
+                'name' => 'Pola Ruang',
+                'description' => 'Layer rencana pola ruang dari dataset RTRW/RDTR.',
+            ],
+            'struktur-ruang' => [
+                'name' => 'Struktur Ruang',
+                'description' => 'Layer rencana struktur ruang dari dataset RTRW/RDTR.',
+            ],
+            'tematik' => [
+                'name' => 'Tematik',
+                'description' => 'Layer data tematik pendukung tata ruang.',
+            ],
+            'topologi' => [
+                'name' => 'Topologi',
+                'description' => 'Layer hasil pemeriksaan dan validasi topologi geometri.',
+            ],
+        ];
+
+        $categories = [];
+
+        foreach ($definitions as $slug => $definition) {
+            $categories[$slug] = SpatialCategory::updateOrCreate(
+                ['slug' => $slug],
+                [
+                    'name' => $definition['name'],
+                    'description' => $definition['description'],
+                    'parent_id' => null,
+                    'is_active' => true,
+                ]
+            );
+        }
+
+        return $categories;
+    }
+
+    /**
+     * Classify source layers using the standard PR/SR tokens in FileGDB names.
+     * Unknown non-topology layers remain in Tematik instead of being guessed.
+     */
+    private function classifySourceLayer(string $sourceName, array $categories): array
+    {
+        $normalized = strtoupper(trim($sourceName));
+
+        if ($this->isTopology($sourceName)) {
+            return ['layer_type' => 'topology', 'category_id' => $categories['topologi']->id];
+        }
+
+        if (preg_match('/(?:^|[_\-])PR(?:[_\-]|$)/', $normalized)) {
+            return ['layer_type' => 'thematic', 'category_id' => $categories['pola-ruang']->id];
+        }
+
+        if (preg_match('/(?:^|[_\-])SR(?:[_\-]|$)/', $normalized)) {
+            return ['layer_type' => 'thematic', 'category_id' => $categories['struktur-ruang']->id];
+        }
+
+        return ['layer_type' => 'thematic', 'category_id' => $categories['tematik']->id];
+    }
+
     private function importLayers(
         SpatialDataset $dataset,
-        GdbDatasetData $scan
+        GdbDatasetData $scan,
+        array $categories
     ): array {
         $layerMap = [];
 
@@ -131,7 +195,8 @@ class GdbMetadataImportService
                 $slug = Str::lower($sourceName);
             }
 
-            $isTopology = $this->isTopology($sourceName);
+            $classification = $this->classifySourceLayer($sourceName, $categories);
+            $isTopology = $classification['layer_type'] === 'topology';
 
             $layer = SpatialLayer::updateOrCreate(
                 [
@@ -141,9 +206,8 @@ class GdbMetadataImportService
                 [
                     'name' => $sourceLayer->alias ?: $sourceName,
                     'description' => $sourceLayer->alias,
-                    'layer_type' => $isTopology
-                        ? 'topology'
-                        : 'thematic',
+                    'category_id' => $classification['category_id'],
+                    'layer_type' => $classification['layer_type'],
                     'geometry_type' => $sourceLayer->geometryType,
                     'srid' => $sourceLayer->horizontalSrid ?? 4326,
                     'source_layer_name' => $sourceName,
