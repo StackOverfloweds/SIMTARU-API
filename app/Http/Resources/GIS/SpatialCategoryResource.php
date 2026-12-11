@@ -15,6 +15,7 @@ class SpatialCategoryResource extends JsonResource
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
+            'plan_types' => $this->plan_types ?? [],
             'is_active' => $this->is_active,
             'parent' => $this->whenLoaded('parent', fn () => $this->parent ? [
                 'id' => $this->parent->id,
@@ -29,6 +30,7 @@ class SpatialCategoryResource extends JsonResource
             ])->values()),
             'children_count' => $this->when(isset($this->children_count), (int) $this->children_count),
             'layers_count' => $this->when(isset($this->layers_count), (int) $this->layers_count),
+            'plans_count' => $this->when(isset($this->plans_count), (int) $this->plans_count),
             'active_layers_count' => $this->when(isset($this->active_layers_count), (int) $this->active_layers_count),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

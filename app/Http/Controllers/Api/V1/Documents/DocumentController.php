@@ -19,6 +19,41 @@ use Throwable;
 
 class DocumentController extends Controller
 {
+    /**
+     * Public catalogue: expose only published documents marked as public.
+     * This endpoint intentionally does not expose internal documents.
+     */
+    public function publicIndex(Request $request)
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:200'],
+            'category_id' => ['nullable', 'uuid', 'exists:document_categories,id'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $query = Document::query()
+            ->where('status', 'published')
+            ->where('visibility', 'public')
+            ->with(['category', 'latestVersion'])
+            ->withCount('versions')
+            ->orderByDesc('created_at');
+
+        if ($search = trim($validated['search'] ?? '')) {
+            $query->where(function ($builder) use ($search) {
+                $builder->where('title', 'ilike', "%{$search}%")
+                    ->orWhere('description', 'ilike', "%{$search}%");
+            });
+        }
+
+        if (! empty($validated['category_id'])) {
+            $query->where('category_id', $validated['category_id']);
+        }
+
+        return DocumentResource::collection(
+            $query->paginate($validated['per_page'] ?? 15)->withQueryString()
+        );
+    }
+
     public function index(Request $request)
     {
         $query = Document::query()

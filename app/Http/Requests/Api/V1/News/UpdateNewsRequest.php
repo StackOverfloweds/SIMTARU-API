@@ -29,7 +29,7 @@ class UpdateNewsRequest extends FormRequest
             ],
             'content'     => ['sometimes', 'required', 'string', 'max:1000000'],
             'thumbnail'   => ['sometimes', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'status'      => ['sometimes', 'in:draft'],
+            'status'      => ['sometimes', 'in:draft,published,scheduled,archived'],
         ];
     }
 }

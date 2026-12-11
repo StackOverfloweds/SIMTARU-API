@@ -38,6 +38,15 @@ class SpatialLayerService
             });
         }
 
+        if (!empty($filters['published_plan_only'])) {
+            $query->whereExists(function ($subquery) {
+                $subquery->selectRaw('1')
+                    ->from('spatial_plans')
+                    ->whereColumn('spatial_plans.layer_id', 'spatial_layers.id')
+                    ->where('spatial_plans.status', 'published');
+            });
+        }
+
         foreach ([
             'layer_type',
             'geometry_type',
