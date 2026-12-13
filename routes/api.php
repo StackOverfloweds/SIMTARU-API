@@ -14,6 +14,8 @@ use App\Http\Controllers\Api\V1\Documents\DocumentCategoryController;
 use App\Http\Controllers\Api\V1\News\NewsController;
 use App\Http\Controllers\Api\V1\News\NewsCategoryController;
 use App\Http\Controllers\Api\V1\News\PublicNewsController;
+use App\Http\Controllers\Api\V1\HeroSlideController;
+use App\Http\Controllers\Api\V1\PublicHeroSlideController;
 use App\Http\Controllers\Api\V1\GIS\SpatialDatasetController;
 use App\Http\Controllers\Api\V1\GIS\SpatialCategoryController;
 use App\Http\Controllers\Api\V1\GIS\SpatialStyleController;
@@ -47,6 +49,7 @@ Route::prefix('v1')->group(function () {
 
             // Protected routes
             Route::middleware(['auth:api', 'active.session'])->group(function () {
+
 
         /* Role & Access Control */
         Route::prefix('roles')->name('roles.')->controller(RoleController::class)->group(function () {
@@ -164,6 +167,8 @@ Route::prefix('v1')->group(function () {
     | Public News API
     |--------------------------------------------------------------------------
     */
+    Route::get('/public/hero-slides', [PublicHeroSlideController::class, 'index'])->name('public.hero-slides.index');
+
     Route::prefix('public/news')->name('public.news.')->controller(PublicNewsController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/categories', 'categories')->name('categories');
@@ -189,6 +194,16 @@ Route::prefix('v1')->group(function () {
     */
 
     Route::middleware(['auth:api', 'active.session'])->group(function () {
+
+        Route::get('/notifications', [\App\Http\Controllers\Api\V1\AdminNotificationController::class, 'index'])->name('notifications.index');
+
+        Route::prefix('hero-slides')->name('hero-slides.')->controller(HeroSlideController::class)->group(function () {
+            Route::get('/', 'index')->middleware('permission:hero-slides.view')->name('index');
+            Route::post('/', 'store')->middleware('permission:hero-slides.manage')->name('store');
+            Route::put('/{heroSlide}', 'update')->middleware('permission:hero-slides.manage')->name('update');
+            Route::post('/{heroSlide}', 'update')->middleware('permission:hero-slides.manage')->name('update.upload');
+            Route::delete('/{heroSlide}', 'destroy')->middleware('permission:hero-slides.manage')->name('destroy');
+        });
 
         /* News Management */
         Route::prefix('news-categories')->name('news-categories.')->controller(NewsCategoryController::class)->group(function () {

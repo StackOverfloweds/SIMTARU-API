@@ -43,6 +43,9 @@ class RolePermissionSeeder extends Seeder
                 ['name' => 'Download Documents', 'slug' => 'documents.download', 'module' => 'documents'],
                 ['name' => 'View Document Categories', 'slug' => 'document-categories.view', 'module' => 'documents'],
                 ['name' => 'Manage Document Categories', 'slug' => 'document-categories.manage', 'module' => 'documents'],
+                // Homepage hero background management
+                ['name' => 'View Hero Slides', 'slug' => 'hero-slides.view', 'module' => 'hero-slides'],
+                ['name' => 'Manage Hero Slides', 'slug' => 'hero-slides.manage', 'module' => 'hero-slides'],
                 // News Management
                 ['name' => 'View News', 'slug' => 'news.view', 'module' => 'news'],
                 ['name' => 'Create News', 'slug' => 'news.create', 'module' => 'news'],
