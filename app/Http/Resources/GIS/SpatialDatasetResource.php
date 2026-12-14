@@ -16,6 +16,7 @@ class SpatialDatasetResource extends JsonResource
 
             'source' => $this->source,
             'format' => $this->format,
+            'plan_type' => $this->plan_type,
             'source_srid' => $this->source_srid,
 
             'status' => $this->status,

@@ -13,6 +13,55 @@ use Illuminate\Validation\Rule;
 
 class SpatialThematicDataController extends Controller
 {
+    /**
+     * Public catalog: only published thematic records connected to an
+     * imported dataset and an active, visible layer are exposed.
+     * GET /public/gis/thematic-data
+     */
+    public function publicIndex(Request $request)
+    {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:150'],
+            'category' => ['nullable', 'string', 'max:100'],
+            'year' => ['nullable', 'integer', 'min:1900', 'max:2200'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $query = SpatialThematicData::query()
+            ->where('status', 'published')
+            ->whereNotNull('dataset_id')
+            ->whereNotNull('layer_id')
+            ->whereHas('dataset', fn (Builder $q) => $q->where('status', 'imported'))
+            ->whereHas('layer', fn (Builder $q) => $q->where('is_active', true)->where('is_visible', true))
+            ->when($filters['q'] ?? null, function (Builder $q, string $term) {
+                $q->where(function (Builder $nested) use ($term) {
+                    $nested->where('name', 'ILIKE', "%{$term}%")
+                        ->orWhere('category', 'ILIKE', "%{$term}%")
+                        ->orWhere('description', 'ILIKE', "%{$term}%");
+                });
+            })
+            ->when($filters['category'] ?? null, fn (Builder $q, string $category) => $q->where('category', $category))
+            ->when($filters['year'] ?? null, fn (Builder $q, int $year) => $q->where('year', $year));
+
+        $paginator = $query->with([
+            'dataset:id,name,code,status',
+            'layer:id,dataset_id,name,geometry_type,feature_count,is_active,is_visible,style',
+        ])->latest()->paginate($filters['per_page'] ?? 100)->withQueryString();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Katalog data tematik publik berhasil dimuat.',
+            'data' => SpatialThematicDataResource::collection($paginator->getCollection())->resolve(),
+            'meta' => ['pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+            ]],
+        ]);
+    }
+
     public function index(Request $request)
     {
         $filters = $request->validate([

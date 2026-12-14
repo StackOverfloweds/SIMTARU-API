@@ -132,6 +132,7 @@ Route::prefix('v1')->group(function () {
     | Endpoint tulis tetap berada di grup protected dengan permission masing-masing.
     */
     Route::prefix('public/gis')->name('public.gis.')->group(function () {
+        Route::get('/thematic-data', [SpatialThematicDataController::class, 'publicIndex'])->name('thematic-data.index');
         Route::get('/plans', [SpatialPlanController::class, 'publicIndex'])->name('plans.index');
         Route::get('/datasets', [SpatialDatasetController::class, 'index'])->name('datasets.index');
         Route::get('/datasets/{dataset}', [SpatialDatasetController::class, 'show'])->name('datasets.show');
