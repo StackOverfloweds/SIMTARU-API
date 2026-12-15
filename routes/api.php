@@ -132,7 +132,8 @@ Route::prefix('v1')->group(function () {
     | Endpoint tulis tetap berada di grup protected dengan permission masing-masing.
     */
     Route::prefix('public/gis')->name('public.gis.')->group(function () {
-        Route::get('/thematic-data', [SpatialThematicDataController::class, 'publicIndex'])->name('thematic-data.index');
+        // Data Tematik dinonaktifkan sementara atas keputusan produk; implementasi backend dipertahankan.
+        // Route::get('/thematic-data', [SpatialThematicDataController::class, 'publicIndex'])->name('thematic-data.index');
         Route::get('/plans', [SpatialPlanController::class, 'publicIndex'])->name('plans.index');
         Route::get('/datasets', [SpatialDatasetController::class, 'index'])->name('datasets.index');
         Route::get('/datasets/{dataset}', [SpatialDatasetController::class, 'show'])->name('datasets.show');
@@ -315,13 +316,19 @@ Route::prefix('v1')->group(function () {
                 | Thematic Data Management
                 |--------------------------------------------------------------------------
                 */
-                Route::prefix('thematic-data')->name('thematic-data.')->controller(SpatialThematicDataController::class)->group(function () {
-                    Route::get('/', 'index')->middleware('permission:gis.thematic-data.view')->name('index');
-                    Route::post('/', 'store')->middleware('permission:gis.thematic-data.create')->name('store');
-                    Route::get('/{thematicData}', 'show')->middleware('permission:gis.thematic-data.view')->name('show');
-                    Route::put('/{thematicData}', 'update')->middleware('permission:gis.thematic-data.update')->name('update');
-                    Route::delete('/{thematicData}', 'destroy')->middleware('permission:gis.thematic-data.delete')->name('destroy');
-                });
+                /*
+                 * Data Tematik dinonaktifkan sementara atas keputusan produk.
+                 * Controller, model, migration, dan data database dipertahankan.
+                 * Untuk mengaktifkan kembali, buka komentar route berikut.
+                 *
+                 *                 Route::prefix('thematic-data')->name('thematic-data.')->controller(SpatialThematicDataController::class)->group(function () {
+                 *                     Route::get('/', 'index')->middleware('permission:gis.thematic-data.view')->name('index');
+                 *                     Route::post('/', 'store')->middleware('permission:gis.thematic-data.create')->name('store');
+                 *                     Route::get('/{thematicData}', 'show')->middleware('permission:gis.thematic-data.view')->name('show');
+                 *                     Route::put('/{thematicData}', 'update')->middleware('permission:gis.thematic-data.update')->name('update');
+                 *                     Route::delete('/{thematicData}', 'destroy')->middleware('permission:gis.thematic-data.delete')->name('destroy');
+                 *                 });
+                 */
 
                 /*
                 |--------------------------------------------------------------------------
