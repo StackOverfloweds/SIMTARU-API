@@ -14,6 +14,9 @@ use App\Http\Controllers\Api\V1\Documents\DocumentCategoryController;
 use App\Http\Controllers\Api\V1\News\NewsController;
 use App\Http\Controllers\Api\V1\News\NewsCategoryController;
 use App\Http\Controllers\Api\V1\News\PublicNewsController;
+use App\Http\Controllers\Api\V1\Gallery\GalleryController;
+use App\Http\Controllers\Api\V1\SiteContentController;
+use App\Http\Controllers\Api\V1\PermitApplicationController;
 use App\Http\Controllers\Api\V1\HeroSlideController;
 use App\Http\Controllers\Api\V1\PublicHeroSlideController;
 use App\Http\Controllers\Api\V1\GIS\SpatialDatasetController;
@@ -158,6 +161,16 @@ Route::prefix('v1')->group(function () {
     | Hanya dokumen berstatus published dan visibility public yang dapat
     | ditemukan atau diunduh tanpa autentikasi.
     */
+    Route::get('/public/site-content', [SiteContentController::class, 'publicIndex'])->name('public.site-content');
+
+    // Public gallery catalogue: only published media is exposed.
+    Route::prefix('public/gallery')->name('public.gallery.')->controller(GalleryController::class)->group(function () {
+        Route::get('/categories', 'publicCategories')->name('categories');
+        Route::get('/', 'publicIndex')->name('index');
+        Route::get('/media/{media}/file', 'file')->name('media.file');
+        Route::get('/media/{media}/thumbnail', 'thumbnail')->name('media.thumbnail');
+    });
+
     Route::prefix('public/documents')->name('public.documents.')->controller(DocumentController::class)->group(function () {
         Route::get('/', 'publicIndex')->name('index');
         Route::get('/{document}/download', 'download')->name('download');
@@ -198,6 +211,32 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:api', 'active.session'])->group(function () {
 
         Route::get('/notifications', [\App\Http\Controllers\Api\V1\AdminNotificationController::class, 'index'])->name('notifications.index');
+
+        Route::get('/site-content', [SiteContentController::class, 'index'])->middleware('permission:settings.view')->name('site-content.index');
+        Route::put('/site-content', [SiteContentController::class, 'update'])->middleware('permission:settings.manage')->name('site-content.update');
+        Route::post('/site-content/organization/{memberId}/photo', [SiteContentController::class, 'uploadOrganizationPhoto'])->middleware('permission:settings.manage')->name('site-content.organization.photo');
+        Route::post('/site-content/logo', [SiteContentController::class, 'uploadLogo'])->middleware('permission:settings.manage')->name('site-content.logo.upload');
+        Route::delete('/site-content/logo', [SiteContentController::class, 'removeLogo'])->middleware('permission:settings.manage')->name('site-content.logo.remove');
+
+        Route::prefix('permit-applications')->name('permit-applications.')->controller(PermitApplicationController::class)->group(function () {
+            Route::get('/mine', 'mine')->name('mine');
+            Route::post('/', 'store')->name('store');
+            Route::get('/', 'adminIndex')->middleware('permission:permits.view')->name('index');
+            Route::put('/{application}/status', 'updateStatus')->middleware('permission:permits.review')->name('status');
+            Route::get('/{application}/download', 'download')->middleware('permission:permits.view')->name('download');
+        });
+
+        Route::prefix('gallery')->name('gallery.')->controller(GalleryController::class)->group(function () {
+            Route::get('/categories', 'categories')->middleware('permission:gallery.view')->name('categories.index');
+            Route::get('/', 'index')->middleware('permission:gallery.view')->name('index');
+            Route::post('/categories', 'storeCategory')->middleware('permission:gallery.manage')->name('categories.store');
+            Route::put('/categories/{category}', 'updateCategory')->middleware('permission:gallery.manage')->name('categories.update');
+            Route::delete('/categories/{category}', 'destroyCategory')->middleware('permission:gallery.manage')->name('categories.destroy');
+            Route::post('/media', 'store')->middleware('permission:gallery.manage')->name('media.store');
+            Route::put('/media/{media}', 'update')->middleware('permission:gallery.manage')->name('media.update');
+            Route::post('/media/{media}', 'update')->middleware('permission:gallery.manage')->name('media.update.upload');
+            Route::delete('/media/{media}', 'destroy')->middleware('permission:gallery.manage')->name('media.destroy');
+        });
 
         Route::prefix('hero-slides')->name('hero-slides.')->controller(HeroSlideController::class)->group(function () {
             Route::get('/', 'index')->middleware('permission:hero-slides.view')->name('index');

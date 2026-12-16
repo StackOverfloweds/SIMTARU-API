@@ -43,6 +43,15 @@ class RolePermissionSeeder extends Seeder
                 ['name' => 'Download Documents', 'slug' => 'documents.download', 'module' => 'documents'],
                 ['name' => 'View Document Categories', 'slug' => 'document-categories.view', 'module' => 'documents'],
                 ['name' => 'Manage Document Categories', 'slug' => 'document-categories.manage', 'module' => 'documents'],
+                // Site content and system appearance
+                ['name' => 'View Site Settings', 'slug' => 'settings.view', 'module' => 'settings'],
+                ['name' => 'Manage Site Settings', 'slug' => 'settings.manage', 'module' => 'settings'],
+                // Business permit applications (SHP workflow)
+                ['name' => 'View Permit Applications', 'slug' => 'permits.view', 'module' => 'permits'],
+                ['name' => 'Review Permit Applications', 'slug' => 'permits.review', 'module' => 'permits'],
+                // Gallery photo and video management
+                ['name' => 'View Gallery', 'slug' => 'gallery.view', 'module' => 'gallery'],
+                ['name' => 'Manage Gallery', 'slug' => 'gallery.manage', 'module' => 'gallery'],
                 // Homepage hero background management
                 ['name' => 'View Hero Slides', 'slug' => 'hero-slides.view', 'module' => 'hero-slides'],
                 ['name' => 'Manage Hero Slides', 'slug' => 'hero-slides.manage', 'module' => 'hero-slides'],
