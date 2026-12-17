@@ -7,6 +7,7 @@ use App\Models\SpatialDomain;
 use App\Models\SpatialCategory;
 use App\Models\SpatialLayer;
 use App\Models\SpatialLayerField;
+use App\Models\SpatialPlan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -20,6 +21,7 @@ class GdbMetadataImportService
         string $datasetName,
         string $datasetCode,
         ?string $createdBy = null,
+        ?string $sourceFilename = null,
     ): array {
         $this->validateScan($scan);
 
@@ -27,7 +29,8 @@ class GdbMetadataImportService
             $scan,
             $datasetName,
             $datasetCode,
-            $createdBy
+            $createdBy,
+            $sourceFilename
         ) {
             $dataset = SpatialDataset::updateOrCreate(
                 ['code' => $datasetCode],
@@ -38,7 +41,7 @@ class GdbMetadataImportService
                     'source_srid' => 4326,
                     'status' => 'metadata_imported',
                     'created_by' => $createdBy,
-                    'original_filename' => basename($scan->path),
+                    'original_filename' => $sourceFilename ?: basename($scan->path),
                     'file_path' => $scan->path,
                     'imported_at' => now(),
                     'error_message' => null,
@@ -52,8 +55,12 @@ class GdbMetadataImportService
                 ]
             );
 
+            $planType = $this->detectPlanType($scan, $datasetCode, $datasetName, $sourceFilename);
+            $dataset->update(['plan_type' => $planType]);
+
             $categoryMap = $this->ensureSpatialCategories();
-            $layerMap = $this->importLayers($dataset, $scan, $categoryMap);
+            $layerMap = $this->importLayers($dataset, $scan, $categoryMap, $planType);
+            $plansCreated = $this->createPlansForImportedLayers($dataset, $layerMap, $categoryMap, $planType);
             $domainMap = $this->importDomains($dataset, $scan);
             $fieldCount = $this->importFields(
                 $scan,
@@ -64,6 +71,9 @@ class GdbMetadataImportService
             return [
                 'dataset_id' => $dataset->id,
                 'dataset_code' => $dataset->code,
+                'plan_type' => $planType,
+                'classification_warning' => $planType ? null : 'Kode standar 5RD/50KB/25KT/250PR atau nama RDTR/RTRW tidak ditemukan; layer disimpan sebagai kategori umum dan tidak dibuatkan rencana otomatis.',
+                'plans_created' => $plansCreated,
                 'layers_imported' => count($layerMap),
                 'domains_imported' => count($domainMap),
                 'domain_values_imported' => SpatialDomain::query()
@@ -125,18 +135,27 @@ class GdbMetadataImportService
             'pola-ruang' => [
                 'name' => 'Pola Ruang',
                 'description' => 'Layer rencana pola ruang dari dataset RTRW/RDTR.',
+                'plan_types' => ['rtrw', 'rdtr'],
             ],
             'struktur-ruang' => [
                 'name' => 'Struktur Ruang',
                 'description' => 'Layer rencana struktur ruang dari dataset RTRW/RDTR.',
+                'plan_types' => ['rtrw', 'rdtr'],
             ],
             'tematik' => [
                 'name' => 'Tematik',
                 'description' => 'Layer data tematik pendukung tata ruang.',
+                'plan_types' => ['rtrw', 'rdtr'],
+            ],
+            'kawasan-strategis' => [
+                'name' => 'Kawasan Strategis',
+                'description' => 'Penetapan kawasan strategis pada RTRW.',
+                'plan_types' => ['rtrw'],
             ],
             'topologi' => [
                 'name' => 'Topologi',
                 'description' => 'Layer hasil pemeriksaan dan validasi topologi geometri.',
+                'plan_types' => [],
             ],
         ];
 
@@ -148,6 +167,7 @@ class GdbMetadataImportService
                 [
                     'name' => $definition['name'],
                     'description' => $definition['description'],
+                    'plan_types' => $definition['plan_types'],
                     'parent_id' => null,
                     'is_active' => true,
                 ]
@@ -177,13 +197,111 @@ class GdbMetadataImportService
             return ['layer_type' => 'thematic', 'category_id' => $categories['struktur-ruang']->id];
         }
 
+        if (preg_match('/(?:^|[_\-])KS(?:[_\-]|$)/', $normalized) && isset($categories['kawasan-strategis'])) {
+            return ['layer_type' => 'thematic', 'category_id' => $categories['kawasan-strategis']->id];
+        }
+
         return ['layer_type' => 'thematic', 'category_id' => $categories['tematik']->id];
+    }
+
+    /**
+     * Detect plan scope from the standard FileGDB naming convention.
+     * 5RD = RDTR; 50KB/25KT/250PR = RTRW (Permen ATR/BPN 14/2021, Lampiran II).
+     */
+    private function detectPlanType(
+        GdbDatasetData $scan,
+        string $datasetCode,
+        string $datasetName,
+        ?string $sourceFilename = null
+    ): ?string {
+        // Use only the uploaded archive/GDB basename and explicit dataset
+        // identifiers. Do not inspect the random storage parent directory.
+        $datasetSources = [
+            $datasetCode,
+            $datasetName,
+            $sourceFilename ? pathinfo($sourceFilename, PATHINFO_FILENAME) : '',
+            basename(rtrim($scan->path, DIRECTORY_SEPARATOR)),
+        ];
+        $datasetText = strtoupper(implode(' ', array_filter($datasetSources)));
+
+        $hasRtrwScale = preg_match('/(?:^|[^A-Z0-9])(?:50KB|25KT|250PR)(?:[^A-Z0-9]|$)/', $datasetText) === 1;
+        $hasRdtrScale = preg_match('/(?:^|[^A-Z0-9])5RD(?:[^A-Z0-9]|$)/', $datasetText) === 1;
+
+        // Standard scale tokens take precedence over free-text labels.
+        if ($hasRtrwScale && ! $hasRdtrScale) return 'rtrw';
+        if ($hasRdtrScale && ! $hasRtrwScale) return 'rdtr';
+
+        $rtrwVotes = 0;
+        $rdtrVotes = 0;
+        foreach ($scan->layers as $layer) {
+            $name = strtoupper($layer->name);
+            if (preg_match('/(?:^|[^A-Z0-9])(?:50KB|25KT|250PR)(?:[^A-Z0-9]|$)/', $name)) $rtrwVotes++;
+            if (preg_match('/(?:^|[^A-Z0-9])5RD(?:[^A-Z0-9]|$)/', $name)) $rdtrVotes++;
+        }
+        if ($rtrwVotes > $rdtrVotes) return 'rtrw';
+        if ($rdtrVotes > $rtrwVotes) return 'rdtr';
+
+        // Text fallback only when no standard scale token is present.
+        if (preg_match('/(?:^|[^A-Z0-9])RTRW(?:[^A-Z0-9]|$)/', $datasetText)) return 'rtrw';
+        if (preg_match('/(?:^|[^A-Z0-9])RDTR(?:[^A-Z0-9]|$)/', $datasetText)) return 'rdtr';
+
+        return null;
+    }
+
+    private function categorySlugForId(string $categoryId, array $categories): string
+    {
+        foreach ($categories as $slug => $category) {
+            if ($category->id === $categoryId) return $slug;
+        }
+        return 'tematik';
+    }
+
+    /**
+     * Create draft plan records automatically; publication remains an explicit
+     * Admin action. One record is linked to each recognised planning layer.
+     */
+    private function createPlansForImportedLayers(
+        SpatialDataset $dataset,
+        array $layerMap,
+        array $categories,
+        ?string $planType
+    ): int {
+        if (! in_array($planType, ['rtrw', 'rdtr'], true)) return 0;
+
+        $created = 0;
+        foreach ($layerMap as $sourceName => $layer) {
+            $slug = $this->categorySlugForId((string) $layer->category_id, $categories);
+            if (! in_array($slug, ['pola-ruang', 'struktur-ruang', 'kawasan-strategis'], true)) continue;
+
+            $category = $categories[$slug];
+            if (! in_array($planType, $category->plan_types ?? [], true)) continue;
+            $code = Str::limit('AUTO-'.$dataset->id.'-'.Str::upper(Str::slug($sourceName)), 100, '');
+            SpatialPlan::updateOrCreate(
+                ['plan_type' => $planType, 'code' => $code],
+                [
+                    'name' => $layer->name,
+                    'category' => $category->name,
+                    'category_id' => $category->id,
+                    'area' => null,
+                    'status' => 'draft',
+                    'period' => null,
+                    'description' => 'Dibuat otomatis dari import FileGDB. Layer: '.$layer->name,
+                    'source' => $dataset->original_filename ?: 'FileGDB',
+                    'dataset_id' => $dataset->id,
+                    'layer_id' => $layer->id,
+                    'created_by' => $dataset->created_by,
+                ]
+            );
+            $created++;
+        }
+        return $created;
     }
 
     private function importLayers(
         SpatialDataset $dataset,
         GdbDatasetData $scan,
-        array $categories
+        array $categories,
+        ?string $planType
     ): array {
         $layerMap = [];
 
@@ -197,6 +315,14 @@ class GdbMetadataImportService
 
             $classification = $this->classifySourceLayer($sourceName, $categories);
             $isTopology = $classification['layer_type'] === 'topology';
+            $style = app(SpatialStandardStyleService::class)->forLayer(
+                $planType ?: 'rtrw',
+                $this->categorySlugForId($classification['category_id'], $categories),
+                $sourceLayer->geometryType ?: '',
+                $sourceLayer->fields,
+                $sourceName,
+                $scan->domains
+            );
 
             $layer = SpatialLayer::updateOrCreate(
                 [
@@ -218,7 +344,7 @@ class GdbMetadataImportService
                     'is_visible' => !$isTopology,
                     'is_active' => true,
                     'sort_order' => $index,
-                    'style' => null,
+                    'style' => $style,
                     'metadata' => [
                         'source_alias' => $sourceLayer->alias,
                         'geometry_column' => $sourceLayer->geometryColumn,

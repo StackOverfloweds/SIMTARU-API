@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1\GIS;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\GIS\SpatialDatasetResource;
 use App\Models\SpatialDataset;
+use App\Models\SpatialPlan;
+use App\Models\SpatialThematicData;
 use App\Services\GIS\GdbFeatureImportService;
 use App\Services\GIS\GdbMetadataImportService;
 use App\Services\GIS\GdbScannerService;
@@ -132,7 +134,8 @@ class SpatialDatasetController extends Controller
                 $scan,
                 $validated['name'],
                 $datasetCode,
-                $request->user()?->getAuthIdentifier()
+                $request->user()?->getAuthIdentifier(),
+                $zipFile->getClientOriginalName()
             );
 
             $dataset = SpatialDataset::query()
@@ -227,8 +230,22 @@ class SpatialDatasetController extends Controller
         }
 
         DB::transaction(function () use ($dataset) {
-            // Layer, feature, style, domain, dan domain values
-            // dihapus berdasarkan konfigurasi foreign key.
+            $layerIds = $dataset->layers()->pluck('id');
+
+            // FK lama menggunakan nullOnDelete, sehingga record rencana tidak
+            // ikut terhapus otomatis. Hapus relasi tingkat aplikasi secara eksplisit.
+            SpatialPlan::query()
+                ->where('dataset_id', $dataset->id)
+                ->orWhereIn('layer_id', $layerIds)
+                ->delete();
+
+            SpatialThematicData::query()
+                ->where('dataset_id', $dataset->id)
+                ->orWhereIn('layer_id', $layerIds)
+                ->delete();
+
+            // Detail layer, feature, style, domain, dan domain values tetap
+            // mengikuti foreign key/cascade yang sudah ada.
             $dataset->delete();
         }, 3);
 

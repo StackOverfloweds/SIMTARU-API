@@ -12,6 +12,7 @@ class SpatialDataset extends BaseModel
         'code',
         'source',
         'format',
+        'plan_type',
         'source_srid',
         'status',
         'metadata',

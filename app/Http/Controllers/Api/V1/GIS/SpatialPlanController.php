@@ -104,7 +104,7 @@ class SpatialPlanController extends Controller
     public function update(Request $request, SpatialPlan $plan): SpatialPlanResource
     {
         $validated = $this->validatedData($request, $plan);
-        $validated = $this->normalizeSpatialReferences($validated);
+        $validated = $this->normalizeSpatialReferences($validated, $plan);
         $plan->update($validated);
         $plan->load(['dataset:id,name,code,status', 'layer:id,name,geometry_type,feature_count', 'document:id,title,status,visibility', 'categoryRelation:id,name,slug,plan_types']);
 
@@ -170,17 +170,42 @@ class SpatialPlanController extends Controller
         return $validated;
     }
 
-    private function normalizeSpatialReferences(array $data): array
+    private function normalizeSpatialReferences(array $data, ?SpatialPlan $plan = null): array
     {
-        if (empty($data['layer_id'])) return $data;
+        $datasetId = $data['dataset_id'] ?? $plan?->dataset_id;
+        $layerId = $data['layer_id'] ?? $plan?->layer_id;
 
-        $layer = SpatialLayer::query()->findOrFail($data['layer_id']);
-        $datasetId = $data['dataset_id'] ?? null;
-        if ($datasetId && $layer->dataset_id !== $datasetId) {
-            abort(422, 'Layer yang dipilih tidak termasuk dalam dataset tersebut.');
+        // Saat rencana otomatis dari import lama dipublikasikan, pulihkan relasi
+        // layer berdasarkan dataset + kategori + nama. Jangan memilih secara
+        // acak bila terdapat lebih dari satu kandidat.
+        if (empty($layerId) && !empty($datasetId)) {
+            $categoryId = $data['category_id'] ?? $plan?->category_id;
+            $planName = trim((string) ($data['name'] ?? $plan?->name ?? ''));
+            $candidateQuery = SpatialLayer::query()->where('dataset_id', $datasetId);
+            if ($categoryId) $candidateQuery->where('category_id', $categoryId);
+            $candidates = $candidateQuery->get();
+            $exact = $candidates->filter(function (SpatialLayer $layer) use ($planName) {
+                $names = [
+                    $layer->name,
+                    $layer->source_layer_name,
+                    data_get($layer->metadata, 'source_name'),
+                    $layer->slug,
+                ];
+                return collect($names)->filter()->contains(fn ($name) => mb_strtolower(trim((string) $name)) === mb_strtolower($planName));
+            });
+            if ($exact->count() === 1) {
+                $layerId = $exact->first()->id;
+            } elseif ($candidates->count() === 1) {
+                $layerId = $candidates->first()->id;
+            }
         }
 
-        // Simpan dataset induk otomatis jika pemanggil hanya mengirim layer.
+        if (empty($layerId)) return $data;
+        $layer = SpatialLayer::query()->findOrFail($layerId);
+        if ($datasetId && (string) $layer->dataset_id !== (string) $datasetId) {
+            abort(422, 'Layer yang dipilih tidak termasuk dalam dataset tersebut.');
+        }
+        $data['layer_id'] = $layer->id;
         $data['dataset_id'] = $datasetId ?: $layer->dataset_id;
         return $data;
     }
