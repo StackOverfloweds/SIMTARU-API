@@ -13,6 +13,7 @@ class SiteContentSeeder extends Seeder
             ['key' => 'theme.active', 'group' => 'theme', 'value' => 'samudra', 'is_public' => true],
             ['key' => 'profile.vision_mission', 'group' => 'profile', 'value' => ['vision' => '', 'mission' => []], 'is_public' => true],
             ['key' => 'profile.organization', 'group' => 'profile', 'value' => [], 'is_public' => true],
+            ['key' => 'contact.social', 'group' => 'contact', 'value' => ['instagram' => '', 'tiktok' => ''], 'is_public' => true],
             ['key' => 'permit.boundary_layer_id', 'group' => 'permit', 'value' => null, 'is_public' => false],
             ['key' => 'service.guides', 'group' => 'service', 'value' => [
                 ['id' => 'webgis-rtrw', 'type' => 'webgis-rtrw', 'title' => 'Panduan WebGIS RTRW', 'description' => 'Panduan mengakses peta Rencana Tata Ruang Wilayah.', 'steps' => ['Buka menu Peta Wilayah.', 'Pilih dokumen RTRW yang tersedia.', 'Aktifkan layer yang ingin ditampilkan.', 'Gunakan pencarian dan identifikasi fitur untuk membaca informasi peta.'], 'enabled' => true],

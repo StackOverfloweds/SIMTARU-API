@@ -19,6 +19,7 @@ class SiteContentController extends Controller
         'profile.vision_mission',
         'profile.organization',
         'service.guides',
+        'contact.social',
     ];
 
     public function publicIndex()
@@ -33,6 +34,7 @@ class SiteContentController extends Controller
             'profile.vision_mission' => ['vision' => '', 'mission' => []],
             'profile.organization' => [],
             'service.guides' => [],
+            'contact.social' => ['instagram' => '', 'tiktok' => ''],
         ];
 
         foreach ($defaults as $key => $value) {
@@ -55,7 +57,7 @@ class SiteContentController extends Controller
     public function update(Request $request)
     {
         $data = $request->validate([
-            'key' => ['required', 'string', 'in:theme.active,theme.custom,profile.vision_mission,profile.organization,service.guides,permit.boundary_layer_id'],
+            'key' => ['required', 'string', 'in:theme.active,theme.custom,profile.vision_mission,profile.organization,service.guides,contact.social,permit.boundary_layer_id'],
             'value' => ['present'],
         ]);
 
@@ -116,6 +118,12 @@ class SiteContentController extends Controller
                 $layer = SpatialLayer::query()->findOrFail($value);
                 abort_unless($layer->is_active && str_contains(strtolower((string) $layer->geometry_type), 'polygon'), 422, 'Layer batas wilayah harus berupa Polygon atau MultiPolygon.');
             }
+        } elseif ($key === 'contact.social') {
+            validator(['value' => $value], [
+                'value' => ['required', 'array'],
+                'value.instagram' => ['nullable', 'string', 'url', 'max:500'],
+                'value.tiktok' => ['nullable', 'string', 'url', 'max:500'],
+            ])->validate();
         } elseif ($key === 'service.guides') {
             validator(['value' => $value], [
                 'value' => ['present', 'array', 'max:50'],

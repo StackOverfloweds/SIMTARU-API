@@ -223,6 +223,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/', 'store')->name('store');
             Route::get('/', 'adminIndex')->middleware('permission:permits.view')->name('index');
             Route::put('/{application}/status', 'updateStatus')->middleware('permission:permits.review')->name('status');
+            Route::get('/{application}/attachments/{type}/{index?}', 'downloadAttachment')->whereNumber('index')->middleware('permission:permits.view')->name('attachments.download');
             Route::get('/{application}/download', 'download')->middleware('permission:permits.view')->name('download');
         });
 
