@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\GIS;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\GIS\SpatialFeatureResource;
 use App\Models\SpatialLayer;
+use Illuminate\Support\Facades\DB;
 use App\Services\GIS\SpatialFeatureService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -93,6 +94,27 @@ class SpatialFeatureController extends Controller
             'bbox' => ['nullable', 'string'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:5000'],
         ]);
+
+        // Public GeoJSON must only expose active/visible layers belonging to
+        // an imported dataset and published either through a public plan or
+        // through a published thematic-data record.
+        abort_unless(
+            $layer->is_active && $layer->is_visible && $layer->dataset?->status === 'imported',
+            404,
+            'Layer publik tidak ditemukan.'
+        );
+
+        $isPublishedPlanLayer = DB::table('spatial_plans')
+            ->where('layer_id', $layer->id)
+            ->where('status', 'published')
+            ->exists();
+
+        $isPublishedThematicLayer = DB::table('spatial_thematic_data')
+            ->where('layer_id', $layer->id)
+            ->where('status', 'published')
+            ->exists();
+
+        abort_unless($isPublishedPlanLayer || $isPublishedThematicLayer, 404, 'Layer publik tidak ditemukan.');
 
         $this->validatePropertyFilter($validated);
 
