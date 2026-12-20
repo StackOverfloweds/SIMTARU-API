@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\SiteContentController;
 use App\Http\Controllers\Api\V1\PermitApplicationController;
 use App\Http\Controllers\Api\V1\HeroSlideController;
 use App\Http\Controllers\Api\V1\PublicHeroSlideController;
+use App\Http\Controllers\Api\V1\PublicStatisticsController;
 use App\Http\Controllers\Api\V1\GIS\SpatialDatasetController;
 use App\Http\Controllers\Api\V1\GIS\SpatialCategoryController;
 use App\Http\Controllers\Api\V1\GIS\SpatialStyleController;
@@ -183,6 +184,11 @@ Route::prefix('v1')->group(function () {
     |--------------------------------------------------------------------------
     */
     Route::get('/public/hero-slides', [PublicHeroSlideController::class, 'index'])->name('public.hero-slides.index');
+
+    Route::prefix('public')->name('public.statistics.')->controller(PublicStatisticsController::class)->group(function () {
+        Route::get('/statistics', 'summary')->name('summary');
+        Route::post('/visits', 'visit')->middleware('throttle:120,1')->name('visit');
+    });
 
     Route::prefix('public/news')->name('public.news.')->controller(PublicNewsController::class)->group(function () {
         Route::get('/', 'index')->name('index');
