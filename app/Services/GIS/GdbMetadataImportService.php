@@ -129,46 +129,34 @@ class GdbMetadataImportService
         }
     }
 
+    /**
+     * Ensure every category from the shared taxonomy (SpatialCategoryDefinitions,
+     * also used by SpatialCategorySeeder) exists, and return the full slug map.
+     * Unlike the seeder, this only creates missing categories — it never
+     * overwrites administrator-edited name/description/plan_types on existing
+     * rows, so running an import never undoes manual taxonomy edits.
+     */
     private function ensureSpatialCategories(): array
     {
-        $definitions = [
-            'pola-ruang' => [
-                'name' => 'Pola Ruang',
-                'description' => 'Layer rencana pola ruang dari dataset RTRW/RDTR.',
-                'plan_types' => ['rtrw', 'rdtr'],
-            ],
-            'struktur-ruang' => [
-                'name' => 'Struktur Ruang',
-                'description' => 'Layer rencana struktur ruang dari dataset RTRW/RDTR.',
-                'plan_types' => ['rtrw', 'rdtr'],
-            ],
-            'tematik' => [
-                'name' => 'Tematik',
-                'description' => 'Layer data tematik pendukung tata ruang.',
-                'plan_types' => ['rtrw', 'rdtr'],
-            ],
-            'kawasan-strategis' => [
-                'name' => 'Kawasan Strategis',
-                'description' => 'Penetapan kawasan strategis pada RTRW.',
-                'plan_types' => ['rtrw'],
-            ],
-            'topologi' => [
-                'name' => 'Topologi',
-                'description' => 'Layer hasil pemeriksaan dan validasi topologi geometri.',
-                'plan_types' => [],
-            ],
-        ];
-
+        $definitions = SpatialCategoryDefinitions::definitions();
         $categories = [];
 
         foreach ($definitions as $slug => $definition) {
-            $categories[$slug] = SpatialCategory::updateOrCreate(
+            $parentId = null;
+            if (isset($definition['parent'])) {
+                $parentId = $categories[$definition['parent']]->id
+                    ?? throw new RuntimeException(
+                        "Parent kategori [{$definition['parent']}] harus didefinisikan sebelum [{$slug}]."
+                    );
+            }
+
+            $categories[$slug] = SpatialCategory::firstOrCreate(
                 ['slug' => $slug],
                 [
                     'name' => $definition['name'],
                     'description' => $definition['description'],
                     'plan_types' => $definition['plan_types'],
-                    'parent_id' => null,
+                    'parent_id' => $parentId,
                     'is_active' => true,
                 ]
             );
@@ -194,7 +182,12 @@ class GdbMetadataImportService
         }
 
         if (preg_match('/(?:^|[_\-])SR(?:[_\-]|$)/', $normalized)) {
-            return ['layer_type' => 'thematic', 'category_id' => $categories['struktur-ruang']->id];
+            $subSlug = $this->classifyStrukturRuangSubdomain($normalized);
+            $categoryId = ($subSlug && isset($categories[$subSlug]))
+                ? $categories[$subSlug]->id
+                : $categories['struktur-ruang']->id;
+
+            return ['layer_type' => 'thematic', 'category_id' => $categoryId];
         }
 
         if (preg_match('/(?:^|[_\-])KS(?:[_\-]|$)/', $normalized) && isset($categories['kawasan-strategis'])) {
@@ -202,6 +195,42 @@ class GdbMetadataImportService
         }
 
         return ['layer_type' => 'thematic', 'category_id' => $categories['tematik']->id];
+    }
+
+    /**
+     * Map the standard FileGDB "SR_<DOMAIN>" infrastructure group token to the
+     * matching Struktur Ruang child category (see SpatialCategoryDefinitions).
+     * Falls back to the generic 'struktur-ruang' category when the domain
+     * token is not recognised, so unrecognised layers are never dropped.
+     */
+    private function classifyStrukturRuangSubdomain(string $normalized): ?string
+    {
+        $map = [
+            'PUSATPELAYANAN' => 'sistem-pusat-permukiman',
+            'TRANSPORTASI' => 'sistem-jaringan-transportasi',
+            'ENERGI' => 'sistem-jaringan-energi',
+            'TELEKOMUNIKASI' => 'sistem-jaringan-telekomunikasi',
+            'SDA' => 'sistem-jaringan-sumber-daya-air',
+            'AIR' => 'jaringan-air-minum',
+            'AIRLIMBAHDANB3' => 'jaringan-prasarana-limbah-b3',
+            'AIRLIMBAH' => 'jaringan-air-limbah',
+            'DRAINASE' => 'jaringan-drainase',
+            'PERSAMPAHAN' => 'jaringan-persampahan',
+            'EVAKUASI' => 'jaringan-evakuasi',
+            'PRASARANALAIN' => 'sistem-jaringan-prasarana-lainnya',
+        ];
+
+        // Longest token first so e.g. AIRLIMBAHDANB3 is matched before the
+        // more generic AIR / AIRLIMBAH tokens that it also contains.
+        uksort($map, fn ($a, $b) => strlen($b) <=> strlen($a));
+
+        foreach ($map as $token => $slug) {
+            if (preg_match('/(?:^|[_\-])SR[_\-]'.preg_quote($token, '/').'(?:[_\-]|$)/', $normalized)) {
+                return $slug;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -271,7 +300,10 @@ class GdbMetadataImportService
         $created = 0;
         foreach ($layerMap as $sourceName => $layer) {
             $slug = $this->categorySlugForId((string) $layer->category_id, $categories);
-            if (! in_array($slug, ['pola-ruang', 'struktur-ruang', 'kawasan-strategis'], true)) continue;
+            // 'tematik' and 'topologi' are supporting data, never a planning
+            // layer themselves — everything else (pola-ruang, struktur-ruang,
+            // kawasan-strategis, and their granular children) is eligible.
+            if (in_array($slug, ['tematik', 'topologi'], true)) continue;
 
             $category = $categories[$slug];
             if (! in_array($planType, $category->plan_types ?? [], true)) continue;
