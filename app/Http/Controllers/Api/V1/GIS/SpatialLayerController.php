@@ -110,7 +110,11 @@ class SpatialLayerController extends Controller
      */
     public function publicIndex(Request $request, SpatialDataset $dataset): JsonResponse
     {
-        abort_unless($dataset->status === 'imported', 404, 'Dataset publik tidak ditemukan.');
+        // 'import_failed' berarti SATU ATAU LEBIH layer gagal diimpor
+        // fiturnya — bukan berarti semua layer di dataset ini rusak.
+        // Layer yang sukses tetap boleh tampil publik; filter import_status
+        // di bawah yang memilah mana yang benar-benar aman ditampilkan.
+        abort_unless(in_array($dataset->status, ['imported', 'import_failed'], true), 404, 'Dataset publik tidak ditemukan.');
 
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:150'],
@@ -122,6 +126,7 @@ class SpatialLayerController extends Controller
         $filters['is_visible'] = true;
         $filters['is_active'] = true;
         $filters['published_plan_only'] = true;
+        $filters['import_status'] = 'imported';
 
         $layers = $this->layerService->getDatasetLayers($dataset, $filters);
         $layers->through(
