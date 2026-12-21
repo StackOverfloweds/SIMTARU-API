@@ -95,26 +95,33 @@ class SpatialFeatureController extends Controller
             'limit' => ['nullable', 'integer', 'min:1', 'max:5000'],
         ]);
 
-        // Public GeoJSON must only expose active/visible layers belonging to
-        // an imported dataset and published either through a public plan or
-        // through a published thematic-data record.
-        abort_unless(
-            $layer->is_active && $layer->is_visible && $layer->dataset?->status === 'imported',
-            404,
-            'Layer publik tidak ditemukan.'
-        );
+        // This action is shared by the public route (routes/api.php, no auth)
+        // and the admin route (permission:gis.features.view). The
+        // active/visible/published restriction only makes sense for the
+        // former — an authenticated admin reviewing a Draft/Review plan
+        // must be able to preview its geometry before publishing it.
+        if (! $request->user('api')) {
+            // Public GeoJSON must only expose active/visible layers belonging
+            // to an imported dataset and published either through a public
+            // plan or through a published thematic-data record.
+            abort_unless(
+                $layer->is_active && $layer->is_visible && $layer->dataset?->status === 'imported',
+                404,
+                'Layer publik tidak ditemukan.'
+            );
 
-        $isPublishedPlanLayer = DB::table('spatial_plans')
-            ->where('layer_id', $layer->id)
-            ->where('status', 'published')
-            ->exists();
+            $isPublishedPlanLayer = DB::table('spatial_plans')
+                ->where('layer_id', $layer->id)
+                ->where('status', 'published')
+                ->exists();
 
-        $isPublishedThematicLayer = DB::table('spatial_thematic_data')
-            ->where('layer_id', $layer->id)
-            ->where('status', 'published')
-            ->exists();
+            $isPublishedThematicLayer = DB::table('spatial_thematic_data')
+                ->where('layer_id', $layer->id)
+                ->where('status', 'published')
+                ->exists();
 
-        abort_unless($isPublishedPlanLayer || $isPublishedThematicLayer, 404, 'Layer publik tidak ditemukan.');
+            abort_unless($isPublishedPlanLayer || $isPublishedThematicLayer, 404, 'Layer publik tidak ditemukan.');
+        }
 
         $this->validatePropertyFilter($validated);
 
