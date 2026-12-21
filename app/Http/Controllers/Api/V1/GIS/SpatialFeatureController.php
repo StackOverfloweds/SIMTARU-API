@@ -101,11 +101,13 @@ class SpatialFeatureController extends Controller
         // former — an authenticated admin reviewing a Draft/Review plan
         // must be able to preview its geometry before publishing it.
         if (! $request->user('api')) {
-            // Public GeoJSON must only expose active/visible layers belonging
-            // to an imported dataset and published either through a public
-            // plan or through a published thematic-data record.
+            // Public GeoJSON must only expose active/visible, successfully
+            // imported layers, published either through a public plan or a
+            // published thematic-data record. Checked on the LAYER's own
+            // import_status, not the dataset-wide status — one other layer
+            // failing feature import must not hide this one if it succeeded.
             abort_unless(
-                $layer->is_active && $layer->is_visible && $layer->dataset?->status === 'imported',
+                $layer->is_active && $layer->is_visible && $layer->import_status === 'imported',
                 404,
                 'Layer publik tidak ditemukan.'
             );

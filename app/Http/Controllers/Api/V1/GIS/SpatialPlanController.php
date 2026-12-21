@@ -30,12 +30,18 @@ class SpatialPlanController extends Controller
         $query = SpatialPlan::query()
             ->where('status', 'published')
             ->with([
-                'dataset' => fn ($query) => $query->where('status', 'imported'),
+                'dataset' => fn ($query) => $query->whereIn('status', ['imported', 'import_failed']),
                 'categoryRelation:id,name,slug,plan_types',
+                // Cek status impor LAYER itu sendiri, bukan status dataset
+                // secara keseluruhan — satu layer lain yang gagal impor
+                // fiturnya tidak boleh ikut menyembunyikan layer ini yang
+                // sebenarnya berhasil (dataset bisa ditandai 'import_failed'
+                // walau sebagian besar layernya sukses).
                 'layer' => fn ($query) => $query
                     ->where('is_active', true)
                     ->where('is_visible', true)
-                    ->whereHas('dataset', fn ($dataset) => $dataset->where('status', 'imported')),
+                    ->where('import_status', 'imported')
+                    ->whereHas('dataset', fn ($dataset) => $dataset->whereIn('status', ['imported', 'import_failed'])),
                 'document' => fn ($query) => $query
                     ->where('status', 'published')
                     ->where('visibility', 'public'),
